@@ -1,0 +1,1841 @@
+/* ==========================================================================
+   Anar (انار) — Minimalist Beatrix Potter Storybook Persian Primer
+   Inspired by editorial clarity, handmade cream paper, & 1st-grade textbooks
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Warm storybook paper & ink palette */
+  --paper: #faf6ee;
+  --paper-card: #fffdfa;
+  --paper-soft: #f2eadc;
+  --paper-tint: #f7f1e5;
+
+  --ink: #2c2520;
+  --ink-soft: #4e443d;
+  --ink-muted: #766a60;
+
+  --line: #e4dac8;
+  --line-strong: #cec0a7;
+
+  /* Beatrix Potter botanical watercolor accents */
+  --sage: #56775c;
+  --sage-deep: #3f5c45;
+  --sage-soft: #eaf2eb;
+  --sage-line: #c4d8c7;
+
+  --ruby: #b84a44;
+  --ruby-deep: #963732;
+  --ruby-soft: #faebe9;
+  --ruby-line: #e6bfb9;
+
+  --ochre: #b98030;
+  --ochre-soft: #fbf2e1;
+  --ochre-line: #e7cfa1;
+
+  --sky: #4e738e;
+  --sky-soft: #ebf1f6;
+  --sky-line: #c2d4e2;
+
+  /* Typography */
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Traditional Iranian elementary-school Naskh textbook font stack */
+  --font-persian: "Parastoo", "Noto Naskh Arabic", "B Koodak", "B Zar", "Geeza Pro", serif;
+
+  /* Radii & Shadows */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 2px 10px rgba(44, 37, 32, 0.04), 0 1px 2px rgba(44, 37, 32, 0.03);
+  --shadow-float: 0 12px 32px rgba(44, 37, 32, 0.09), 0 2px 6px rgba(44, 37, 32, 0.04);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--ruby);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sage);
+  outline-offset: 3px;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* ==========================================================================
+   Persian Elementary School Textbook Typography
+   CRITICAL: letter-spacing MUST stay 0 so cursive Persian letters stay joined
+   ========================================================================== */
+
+.fa {
+  font-family: var(--font-persian);
+  direction: rtl;
+  unicode-bidi: isolate;
+  letter-spacing: 0 !important;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  line-height: 1.95;
+}
+
+.fa-display {
+  font-family: var(--font-persian);
+  direction: rtl;
+  unicode-bidi: isolate;
+  letter-spacing: 0 !important;
+  font-size: clamp(2.6rem, 6vw, 3.8rem);
+  font-weight: 400;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.fa-large {
+  font-family: var(--font-persian);
+  direction: rtl;
+  unicode-bidi: isolate;
+  letter-spacing: 0 !important;
+  font-size: clamp(1.75rem, 3.8vw, 2.35rem);
+  line-height: 1.85;
+}
+
+.fa-medium {
+  font-family: var(--font-persian);
+  direction: rtl;
+  unicode-bidi: isolate;
+  letter-spacing: 0 !important;
+  font-size: 1.45rem;
+  line-height: 1.85;
+}
+
+.fa-inline {
+  font-family: var(--font-persian);
+  direction: rtl;
+  unicode-bidi: isolate;
+  letter-spacing: 0 !important;
+  font-size: 1.25em;
+  line-height: 1.4;
+  padding: 0 0.14em;
+}
+
+/* 1st-grade Persian writing notebook baseline (خطِ زمینه) */
+.notebook-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 168px;
+  min-height: 112px;
+  padding: 0.45rem 1.75rem 0.65rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.notebook-stage::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 28%;
+  border-top: 1px dashed rgba(118, 106, 96, 0.25);
+  pointer-events: none;
+}
+
+.notebook-stage::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 29%;
+  border-bottom: 1.5px solid rgba(184, 74, 68, 0.35);
+  pointer-events: none;
+}
+
+.notebook-stage .fa-display {
+  position: relative;
+  z-index: 1;
+}
+
+/* Blend watercolor cream illustrations seamlessly onto warm paper */
+.watercolor-art {
+  mix-blend-mode: multiply;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(250, 246, 238, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.header-inner {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0.7rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.brand-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.brand-name {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.brand-fa {
+  font-size: 1.25rem;
+  color: var(--ruby);
+  line-height: 1.2;
+}
+
+.main-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--paper-soft);
+  padding: 0.22rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+}
+
+.nav-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 0.42rem 0.92rem;
+  border-radius: var(--radius-pill);
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nav-btn:hover {
+  color: var(--ink);
+}
+
+.nav-btn.is-active {
+  background: var(--paper-card);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(44, 37, 32, 0.08);
+}
+
+.header-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.vowel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.72rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--ochre-line);
+  background: var(--ochre-soft);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.vowel-pill[aria-pressed="false"] {
+  background: var(--paper-card);
+  border-color: var(--line);
+  color: var(--ink-muted);
+}
+
+.vowel-pill-fa {
+  font-size: 1.05rem;
+  line-height: 1.1;
+  color: var(--ruby);
+}
+
+.vowel-pill[aria-pressed="false"] .vowel-pill-fa {
+  color: var(--ink-muted);
+}
+
+.vowel-pill-compact {
+  padding: 0.28rem 0.75rem;
+}
+
+.stat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.68rem;
+  border-radius: var(--radius-pill);
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.stat-unit {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.stat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.stat-dot-ruby {
+  background: var(--ruby);
+}
+
+.stat-dot-sage {
+  background: var(--sage);
+}
+
+/* ==========================================================================
+   Main Container
+   ========================================================================== */
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.68rem 1.35rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.94rem;
+  text-decoration: none;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--sage);
+  color: #fffdfa;
+  box-shadow: 0 2px 0 var(--sage-deep);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--sage-deep);
+}
+
+.btn-ruby {
+  background: var(--ruby);
+  color: #fffdfa;
+  box-shadow: 0 2px 0 var(--ruby-deep);
+}
+
+.btn-ruby:hover:not(:disabled) {
+  background: var(--ruby-deep);
+}
+
+.btn-soft {
+  background: var(--paper-card);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.btn-soft:hover:not(:disabled) {
+  background: var(--paper-soft);
+}
+
+.btn-sm {
+  padding: 0.44rem 0.92rem;
+  font-size: 0.85rem;
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--paper-card);
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.icon-btn:hover {
+  background: var(--paper-soft);
+  color: var(--ink);
+}
+
+.audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--sky-line);
+  background: var(--sky-soft);
+  color: var(--sky);
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.audio-btn:hover {
+  background: #dde8f0;
+}
+
+.audio-btn:active {
+  transform: scale(0.98);
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-btn:hover {
+  color: var(--ruby);
+}
+
+/* ==========================================================================
+   Hero Section (Path View)
+   ========================================================================== */
+
+.hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(200px, 0.85fr);
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem 2.25rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  margin-bottom: 2.25rem;
+  position: relative;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sage-deep);
+  margin-bottom: 0.65rem;
+}
+
+.hero-title {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 4.2vw, 2.8rem);
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.hero-subtitle {
+  margin: 0 0 1.4rem;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  max-width: 48ch;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.hero-art-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-art {
+  width: min(260px, 100%);
+  height: auto;
+}
+
+.hero-caption {
+  margin-top: 0.25rem;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* Four-stage structured roadmap ribbon */
+.roadmap-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 2.5rem;
+}
+
+.roadmap-step {
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.8rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.roadmap-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.roadmap-label {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.roadmap-fa {
+  font-size: 1.05rem;
+  color: var(--ruby);
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   Unit Chapters & Structured Lesson Path
+   ========================================================================== */
+
+.units-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2.2rem;
+}
+
+.unit-chapter {
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem 2rem 2rem;
+  box-shadow: var(--shadow-card);
+}
+
+.unit-header {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  padding-bottom: 1.4rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.unit-art-frame {
+  width: 124px;
+  height: 124px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.unit-art-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.unit-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sage-deep);
+  margin-bottom: 0.3rem;
+}
+
+.unit-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.unit-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.65rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.unit-title-fa {
+  font-size: 1.45rem;
+  color: var(--ruby);
+  line-height: 1.5;
+}
+
+.unit-desc {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+  max-width: 60ch;
+}
+
+/* Lesson nodes grid */
+.lesson-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.lesson-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 1.1rem 1.2rem 1.15rem;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.lesson-card:hover:not(.is-locked) {
+  transform: translateY(-2px);
+  border-color: var(--sage);
+  background: var(--paper-card);
+  box-shadow: var(--shadow-card);
+}
+
+.lesson-card.is-current {
+  border-color: var(--ruby);
+  background: var(--paper-card);
+  box-shadow: 0 4px 16px rgba(184, 74, 68, 0.09);
+}
+
+.lesson-card.is-done {
+  border-color: var(--sage-line);
+  background: #f9fcf9;
+}
+
+.lesson-card.is-locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.lesson-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+}
+
+.lesson-badge-fa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  padding: 0.1rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  font-size: 1.45rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.lesson-card.is-current .lesson-badge-fa {
+  background: var(--ruby-soft);
+  border-color: var(--ruby-line);
+  color: var(--ruby-deep);
+}
+
+.lesson-card.is-done .lesson-badge-fa {
+  background: var(--sage-soft);
+  border-color: var(--sage-line);
+  color: var(--sage-deep);
+}
+
+.lesson-status-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--paper-soft);
+  color: var(--ink-muted);
+}
+
+.lesson-card.is-current .lesson-status-pill {
+  background: var(--ruby-soft);
+  color: var(--ruby-deep);
+}
+
+.lesson-card.is-done .lesson-status-pill {
+  background: var(--sage-soft);
+  color: var(--sage-deep);
+}
+
+.lesson-card-title {
+  margin: 0 0 0.28rem;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.lesson-card-summary {
+  margin: 0 0 0.85rem;
+  font-size: 0.87rem;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.lesson-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.79rem;
+  color: var(--ink-muted);
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line);
+}
+
+/* ==========================================================================
+   Alphabet Notebook View (دفترِ الفبا)
+   ========================================================================== */
+
+.section-intro {
+  margin-bottom: 1.6rem;
+}
+
+.section-intro h1 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 3.8vw, 2.45rem);
+  font-weight: 500;
+  line-height: 1.18;
+}
+
+.section-intro p {
+  margin: 0;
+  color: var(--ink-soft);
+  max-width: 62ch;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1.5rem;
+}
+
+.filter-chip {
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper-card);
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: all 0.14s ease;
+}
+
+.filter-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.filter-chip.is-active {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #fffdfa;
+}
+
+.vowels-banner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 1.75rem;
+}
+
+.vowel-card {
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 0.9rem;
+  text-align: center;
+}
+
+.vowel-card-type {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ochre);
+}
+
+.vowel-card-glyph {
+  font-size: 2.2rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.vowel-card-sound {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--ruby-deep);
+}
+
+.vowel-card-ex {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.alphabet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 0.75rem;
+  direction: rtl;
+}
+
+.alpha-tile {
+  direction: ltr;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 0.75rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.alpha-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--sage);
+  box-shadow: var(--shadow-card);
+}
+
+.alpha-tile-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.alpha-tag {
+  padding: 0.1rem 0.42rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.66rem;
+}
+
+.alpha-tag-stubborn {
+  background: var(--ruby-soft);
+  color: var(--ruby-deep);
+}
+
+.alpha-tag-persian {
+  background: var(--ochre-soft);
+  color: var(--ochre);
+}
+
+.alpha-tile-glyph {
+  font-size: 2.55rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.alpha-tile-name {
+  font-weight: 600;
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.alpha-tile-sound {
+  font-size: 0.8rem;
+  color: var(--sage-deep);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Grammar Guide View (نُکته‌هایِ دَستور)
+   ========================================================================== */
+
+.grammar-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.grammar-card {
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem 2rem;
+  box-shadow: var(--shadow-card);
+}
+
+.grammar-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.grammar-card h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.grammar-card-fa {
+  font-size: 1.35rem;
+  color: var(--ruby);
+}
+
+.grammar-card p {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+}
+
+.formula-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem 1.2rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  margin: 1rem 0;
+}
+
+.formula-box {
+  background: var(--paper-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.9rem;
+  text-align: center;
+}
+
+.formula-box-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.formula-box-fa {
+  font-size: 1.45rem;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.formula-box-en {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.formula-plus {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  color: var(--ruby);
+  font-weight: 600;
+}
+
+.example-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.75rem;
+}
+
+.example-table th,
+.example-table td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.example-table th {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.example-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* ==========================================================================
+   Lesson Overlay (Interactive Storybook Desk)
+   ========================================================================== */
+
+.lesson-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--paper);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.lesson-overlay[hidden] {
+  display: none;
+}
+
+.lesson-shell {
+  width: 100%;
+  max-width: 740px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 1.15rem 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.lesson-topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.lesson-progress-wrap {
+  flex: 1;
+}
+
+.lesson-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.lesson-unit-tag {
+  color: var(--sage-deep);
+}
+
+.progress-track {
+  height: 8px;
+  background: var(--paper-soft);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--sage), #7ea283);
+  border-radius: var(--radius-pill);
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lesson-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.75rem 0 1.25rem;
+}
+
+.step-card {
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem 2rem;
+  box-shadow: var(--shadow-card);
+  animation: fadeSlideUp 0.22s ease;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.step-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sage-deep);
+  margin-bottom: 0.45rem;
+}
+
+.step-kicker-ruby {
+  color: var(--ruby);
+}
+
+.step-kicker-sky {
+  color: var(--sky);
+}
+
+.step-heading {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.45rem, 3.2vw, 1.85rem);
+  font-weight: 500;
+  line-height: 1.22;
+}
+
+.step-lead {
+  margin: 0 0 1.25rem;
+  color: var(--ink-soft);
+  font-size: 0.96rem;
+}
+
+/* Letter Teaching Layout */
+.letter-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.35rem;
+  margin-bottom: 1.25rem;
+}
+
+.letter-hero-info {
+  flex: 1;
+  min-width: 210px;
+}
+
+.sound-callout {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background: var(--ruby-soft);
+  border: 1px solid var(--ruby-line);
+  color: var(--ruby-deep);
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 0.55rem;
+}
+
+.connector-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--paper-soft);
+  padding: 0.24rem 0.7rem;
+  border-radius: var(--radius-pill);
+  margin-left: 0.35rem;
+}
+
+.mnemonic-box {
+  background: var(--ochre-soft);
+  border: 1px solid var(--ochre-line);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1.05rem;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+  margin: 1rem 0;
+}
+
+.mnemonic-box strong {
+  color: var(--ink);
+}
+
+/* 4 Positional Forms Strip (RTL order: Isolated, Initial, Medial, Final) */
+.forms-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 1rem 0;
+  direction: rtl;
+}
+
+.form-cell {
+  direction: ltr;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.45rem;
+  text-align: center;
+}
+
+.form-cell-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.form-cell-glyph {
+  font-size: 2rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.form-cell-ex {
+  font-size: 1.05rem;
+  color: var(--ruby);
+  line-height: 1.4;
+}
+
+/* Inline Tracing Pad */
+.trace-section {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--line);
+}
+
+.trace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.55rem;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.trace-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 152px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.trace-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+/* Multiple Choice Options */
+.prompt-showcase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1.15rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  margin-bottom: 1.25rem;
+  text-align: center;
+}
+
+.prompt-translit {
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.options-grid.is-single-col {
+  grid-template-columns: 1fr;
+}
+
+.option-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: 76px;
+  padding: 0.85rem 1rem;
+  background: var(--paper-card);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  text-align: center;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.option-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--paper);
+}
+
+.option-btn.is-selected {
+  border-color: var(--sky);
+  background: var(--sky-soft);
+}
+
+.option-btn.is-correct {
+  border-color: var(--sage);
+  background: var(--sage-soft);
+}
+
+.option-btn.is-wrong {
+  border-color: var(--ruby);
+  background: var(--ruby-soft);
+}
+
+.option-key {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  opacity: 0.7;
+}
+
+.option-sub {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+/* RTL Word & Sentence Builder */
+.builder-tray {
+  min-height: 82px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--paper);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  margin-bottom: 0.75rem;
+  direction: rtl;
+}
+
+.builder-joined-preview {
+  text-align: center;
+  min-height: 2.8rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--paper-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.builder-placeholder {
+  direction: ltr;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.builder-bank {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  direction: rtl;
+}
+
+.tile-chip {
+  min-width: 58px;
+  padding: 0.35rem 0.95rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper-card);
+  box-shadow: 0 2px 0 var(--line);
+  font-size: 1.5rem;
+  line-height: 1.65;
+  color: var(--ink);
+  transition: transform 0.1s ease, background 0.14s ease, opacity 0.14s ease;
+}
+
+.tile-chip:hover:not(:disabled) {
+  background: var(--paper-tint);
+  border-color: var(--sage);
+}
+
+.tile-chip:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tile-chip.is-used {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.tile-chip-placed {
+  background: var(--sky-soft);
+  border-color: var(--sky-line);
+  box-shadow: none;
+}
+
+/* Pair Matching Board */
+.match-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.match-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.match-col-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  text-align: center;
+  margin-bottom: 0.1rem;
+}
+
+.match-btn {
+  min-height: 58px;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--line);
+  background: var(--paper-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.14s ease;
+}
+
+.match-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--paper);
+}
+
+.match-btn.is-selected {
+  border-color: var(--sky);
+  background: var(--sky-soft);
+}
+
+.match-btn.is-matched {
+  border-color: var(--sage-line);
+  background: var(--sage-soft);
+  color: var(--sage-deep);
+  opacity: 0.72;
+  cursor: default;
+}
+
+.match-btn.is-shake {
+  border-color: var(--ruby);
+  background: var(--ruby-soft);
+  animation: gentleShake 0.28s ease;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+/* Illustrated Mini-Story Card */
+.story-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.story-line {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.story-line-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.story-line-fa {
+  font-size: 1.65rem;
+  line-height: 1.85;
+  color: var(--ink);
+  flex: 1;
+  text-align: right;
+}
+
+.story-line-translit {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.story-line-en {
+  font-size: 0.93rem;
+  color: var(--sage-deep);
+  font-weight: 500;
+}
+
+/* Lesson Footer & Feedback */
+.lesson-footer {
+  margin-top: auto;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.feedback-banner {
+  padding: 0.9rem 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.feedback-banner.is-correct {
+  background: var(--sage-soft);
+  border-color: var(--sage-line);
+  color: var(--sage-deep);
+}
+
+.feedback-banner.is-wrong {
+  background: var(--ruby-soft);
+  border-color: var(--ruby-line);
+  color: var(--ruby-deep);
+}
+
+.feedback-banner strong {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+
+.lesson-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* Celebration Screen */
+.celebrate-card {
+  text-align: center;
+  padding: 2.25rem 2rem;
+}
+
+.celebrate-art {
+  width: 210px;
+  margin: 0 auto 0.5rem;
+}
+
+.celebrate-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  margin: 1.25rem 0 1.5rem;
+}
+
+.celebrate-pill {
+  padding: 0.45rem 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Modal (Letter Study Card)
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(44, 37, 32, 0.42);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem 1.85rem;
+  box-shadow: var(--shadow-float);
+}
+
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+
+.site-footer {
+  border-top: 1px solid var(--line);
+  background: var(--paper-tint);
+  padding: 1.25rem;
+}
+
+.footer-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1.5rem;
+}
+
+.footer-note {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.footer-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.toggle-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+
+@media (max-width: 780px) {
+  .hero-card {
+    grid-template-columns: 1fr;
+    padding: 1.5rem;
+    text-align: center;
+  }
+
+  .hero-subtitle {
+    margin-inline: auto;
+  }
+
+  .hero-actions {
+    justify-content: center;
+  }
+
+  .roadmap-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .unit-chapter {
+    padding: 1.35rem;
+  }
+
+  .unit-header {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+
+  .unit-title-row {
+    justify-content: center;
+  }
+
+  .step-card {
+    padding: 1.35rem 1.2rem;
+  }
+
+  .options-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-inner {
+    justify-content: center;
+  }
+
+  .stat-unit {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Anar (انار) — A Calm, Structured Way to Learn Persian</title>
+    <meta
+      name="description"
+      content="Learn Persian step by step from the elementary-school alphabet to first words, clear grammar, and real sentences — illustrated in minimalist storybook watercolor."
+    />
+    <meta name="theme-color" content="#FAF6EE" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Naskh+Arabic:wght@400;600;700&family=Parastoo:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./assets/styles.css" />
+  </head>
+  <body>
+    <header class="site-header" id="site-header">
+      <div class="header-inner">
+        <a href="#path" class="brand" id="brand-home" aria-label="Anar Home">
+          <img
+            src="./assets/favicon.svg"
+            alt=""
+            class="brand-mark"
+            width="32"
+            height="32"
+          />
+          <span class="brand-text">
+            <span class="brand-name">Anar</span>
+            <span class="brand-fa fa" lang="fa" dir="rtl">اَنار</span>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="Primary">
+          <button type="button" class="nav-btn is-active" data-view="path">
+            Learning Path
+          </button>
+          <button type="button" class="nav-btn" data-view="alphabet">
+            Alphabet Notebook
+          </button>
+          <button type="button" class="nav-btn" data-view="grammar">
+            Grammar Guide
+          </button>
+        </nav>
+
+        <div class="header-stats" aria-label="Your progress">
+          <button
+            type="button"
+            class="vowel-pill"
+            id="global-vowel-toggle"
+            title="Toggle Persian elementary-school vowel marks (harakat)"
+            aria-pressed="true"
+          >
+            <span class="fa vowel-pill-fa" lang="fa" dir="rtl">اَ اِ اُ</span>
+            <span class="vowel-pill-label">Vowels: On</span>
+          </button>
+          <div class="stat-badge" title="Pomegranate seeds earned">
+            <span class="stat-dot stat-dot-ruby" aria-hidden="true"></span>
+            <span id="stat-seeds">0</span>
+            <span class="stat-unit">seeds</span>
+          </div>
+          <div class="stat-badge" title="Lessons completed">
+            <span class="stat-dot stat-dot-sage" aria-hidden="true"></span>
+            <span id="stat-done">0/12</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="app-main" class="app-main" tabindex="-1">
+      <!-- Rendered dynamically by assets/app.js -->
+    </main>
+
+    <!-- Full-focus Lesson Modal / Desk -->
+    <section
+      id="lesson-overlay"
+      class="lesson-overlay"
+      aria-modal="true"
+      role="dialog"
+      aria-label="Persian Lesson"
+      hidden
+    >
+      <div class="lesson-shell">
+        <div class="lesson-topbar">
+          <button
+            type="button"
+            class="icon-btn"
+            id="lesson-exit-btn"
+            aria-label="Exit lesson"
+            title="Return to path (Esc)"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+
+          <div class="lesson-progress-wrap">
+            <div class="lesson-meta-row">
+              <span id="lesson-unit-tag" class="lesson-unit-tag"></span>
+              <span id="lesson-step-counter" class="lesson-step-counter"></span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="lesson-progress-track">
+              <div class="progress-fill" id="lesson-progress-fill"></div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="vowel-pill vowel-pill-compact"
+            id="lesson-vowel-toggle"
+            title="Show or hide beginner short-vowel marks"
+            aria-pressed="true"
+          >
+            <span class="fa" lang="fa" dir="rtl">حَرَکات</span>
+          </button>
+        </div>
+
+        <div class="lesson-body" id="lesson-body">
+          <!-- Interactive step content -->
+        </div>
+
+        <div class="lesson-footer" id="lesson-footer">
+          <div class="feedback-banner" id="feedback-banner" hidden></div>
+          <div class="lesson-actions" id="lesson-actions"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Letter Study Modal (from Alphabet Notebook) -->
+    <div id="letter-modal" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="letter-modal-title">
+        <button type="button" class="icon-btn modal-close" id="letter-modal-close" aria-label="Close letter card">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <div id="letter-modal-content"></div>
+      </div>
+    </div>
+
+    <footer class="site-footer" id="site-footer">
+      <div class="footer-inner">
+        <p class="footer-note">
+          <strong>Anar <span class="fa" lang="fa" dir="rtl">اَنار</span></strong>
+          — A gentle, structured Persian primer for English speakers. Set in traditional Iranian Naskh textbook script (<em>Parastoo</em>).
+        </p>
+        <div class="footer-controls">
+          <label class="toggle-inline">
+            <input type="checkbox" id="unlock-all-toggle" />
+            <span>Open all lessons</span>
+          </label>
+          <button type="button" class="link-btn" id="reset-progress-btn">Reset progress</button>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./assets/curriculum.js"></script>
+    <script src="./assets/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1519 @@
+/* ==========================================================================
+   Anar (انار) — Interactive Learning Engine
+   Zero-dependency vanilla JS: Path, Alphabet Notebook, Grammar Guide,
+   Interactive Lesson Desk, Canvas Tracing Pad, RTL Word Builder, & Audio.
+   ========================================================================== */
+
+(() => {
+  const { VOWELS, ALPHABET, UNITS } = window.ANAR_DATA;
+  const STORAGE_KEY = "anar-persian-state-v1";
+
+  const ALL_LESSONS = UNITS.flatMap((u) =>
+    u.lessons.map((l) => ({ ...l, unitId: u.id, unitNumber: u.number, unitTitle: u.title }))
+  );
+
+  // =========================================================================
+  // Persistent State
+  // =========================================================================
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
+          seeds: Number.isFinite(parsed.seeds) ? parsed.seeds : 0,
+          showVowels: parsed.showVowels !== false,
+          unlockAll: parsed.unlockAll === true,
+        };
+      }
+    } catch {
+      // Ignore storage errors (e.g., private browsing)
+    }
+    return {
+      completedIds: [],
+      seeds: 0,
+      showVowels: true,
+      unlockAll: false,
+    };
+  }
+
+  let state = loadState();
+  let activeView = "path";
+  let alphabetFilter = "all";
+
+  // Active lesson runtime state
+  let session = null;
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  // =========================================================================
+  // Persian Text & Audio Utilities
+  // =========================================================================
+
+  // Strip short-vowel harakat marks (َ ِ ُ ّ ْ) while preserving آ (alef madd)
+  function stripHarakat(text) {
+    if (!text) return "";
+    return text.replace(/[\u064B-\u0652\u0670]/g, "");
+  }
+
+  function formatFa(text) {
+    if (!text) return "";
+    return state.showVowels ? text : stripHarakat(text);
+  }
+
+  function normalizeFa(text) {
+    return stripHarakat(String(text || ""))
+      .replace(/ي/g, "ی")
+      .replace(/ك/g, "ک")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getLetterById(id) {
+    return ALPHABET.find((l) => l.id === id) || ALPHABET[0];
+  }
+
+  // Gentle Web Audio chime for feedback (optional, never blocks)
+  let audioCtx = null;
+  function playChime(kind) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const notes = kind === "good" ? [523.25, 659.25] : kind === "celebrate" ? [523.25, 659.25, 783.99] : [260, 220];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.07, now + idx * 0.08 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.24);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.26);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  // Persian TTS using browser Web Speech API (with safe fallback)
+  function speakPersian(text) {
+    const clean = stripHarakat(text);
+    if (!clean) return;
+    if ("speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = "fa-IR";
+        utter.rate = 0.84;
+        const voices = window.speechSynthesis.getVoices();
+        const faVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("fa"));
+        if (faVoice) utter.voice = faVoice;
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch {
+        // Fallback chime below
+      }
+    }
+    playChime("good");
+  }
+
+  function speakerIconSvg() {
+    return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
+  }
+
+  // =========================================================================
+  // Lesson Unlock Logic
+  // =========================================================================
+
+  function getNextLessonId() {
+    const next = ALL_LESSONS.find((l) => !state.completedIds.includes(l.id));
+    return next ? next.id : ALL_LESSONS[0].id;
+  }
+
+  function isLessonUnlocked(lessonId) {
+    if (state.unlockAll) return true;
+    const idx = ALL_LESSONS.findIndex((l) => l.id === lessonId);
+    if (idx <= 0) return true;
+    if (state.completedIds.includes(lessonId)) return true;
+    const prevId = ALL_LESSONS[idx - 1].id;
+    return state.completedIds.includes(prevId);
+  }
+
+  // =========================================================================
+  // Header & Chrome Updates
+  // =========================================================================
+
+  function syncChrome() {
+    document.getElementById("stat-seeds").textContent = String(state.seeds);
+    document.getElementById("stat-done").textContent = `${state.completedIds.length}/${ALL_LESSONS.length}`;
+
+    const gToggle = document.getElementById("global-vowel-toggle");
+    gToggle.setAttribute("aria-pressed", String(state.showVowels));
+    gToggle.querySelector(".vowel-pill-label").textContent = state.showVowels ? "Vowels: On" : "Vowels: Off";
+
+    const lToggle = document.getElementById("lesson-vowel-toggle");
+    if (lToggle) {
+      lToggle.setAttribute("aria-pressed", String(state.showVowels));
+    }
+
+    const unlockBox = document.getElementById("unlock-all-toggle");
+    if (unlockBox) unlockBox.checked = state.unlockAll;
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.view === activeView);
+    });
+  }
+
+  // =========================================================================
+  // View 1: Learning Path (مسیرِ یادگیری)
+  // =========================================================================
+
+  function renderPathView() {
+    const nextId = getNextLessonId();
+    const nextLesson = ALL_LESSONS.find((l) => l.id === nextId) || ALL_LESSONS[0];
+    const doneCount = state.completedIds.length;
+    const ctaText =
+      doneCount === 0
+        ? "Start Lesson 1.1: آب & بابا"
+        : doneCount === ALL_LESSONS.length
+          ? "Review from the Beginning"
+          : `Continue: ${nextLesson.title}`;
+
+    const unitsHtml = UNITS.map((unit) => {
+      const unitDone = unit.lessons.filter((l) => state.completedIds.includes(l.id)).length;
+      const cardsHtml = unit.lessons
+        .map((lesson, idx) => {
+          const isDone = state.completedIds.includes(lesson.id);
+          const unlocked = isLessonUnlocked(lesson.id);
+          const isCurrent = lesson.id === nextId && !isDone;
+          const statusLabel = isDone ? "Completed" : isCurrent ? "Up next" : unlocked ? "Ready" : "Locked";
+          const cls = [
+            "lesson-card",
+            isDone ? "is-done" : "",
+            isCurrent ? "is-current" : "",
+            !unlocked ? "is-locked" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+
+          return `
+            <button
+              type="button"
+              class="${cls}"
+              data-start-lesson="${escapeHtml(lesson.id)}"
+              ${!unlocked ? "disabled" : ""}
+            >
+              <div class="lesson-card-top">
+                <span class="lesson-badge-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa(lesson.badgeFa))}</span>
+                <span class="lesson-status-pill">${statusLabel}</span>
+              </div>
+              <h3 class="lesson-card-title">${unit.number}.${idx + 1} ${escapeHtml(lesson.title)}</h3>
+              <p class="lesson-card-summary">${escapeHtml(lesson.summary)}</p>
+              <div class="lesson-card-meta">
+                <span>${escapeHtml(lesson.duration)} · ${lesson.steps.length} cards</span>
+                <span>+${lesson.seeds} seeds</span>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      return `
+        <section class="unit-chapter" aria-labelledby="${unit.id}-title">
+          <div class="unit-header">
+            <div class="unit-art-frame">
+              <img src="${unit.art}" alt="${escapeHtml(unit.artAlt)}" class="watercolor-art" loading="lazy" />
+            </div>
+            <div>
+              <div class="unit-kicker">
+                <span>Chapter ${unit.number}</span>
+                <span>·</span>
+                <span>${unitDone} of ${unit.lessons.length} complete</span>
+              </div>
+              <div class="unit-title-row">
+                <h2 class="unit-title" id="${unit.id}-title">${escapeHtml(unit.title)}</h2>
+                <span class="unit-title-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa(unit.titleFa))}</span>
+              </div>
+              <p class="unit-desc">${escapeHtml(unit.subtitle)}</p>
+            </div>
+          </div>
+          <div class="lesson-grid">${cardsHtml}</div>
+        </section>
+      `;
+    }).join("");
+
+    return `
+      <section class="hero-card" aria-label="Welcome to Anar">
+        <div>
+          <div class="hero-eyebrow">Structured Persian Primer · For English Speakers</div>
+          <h1 class="hero-title">Learn Persian from the very first letter.</h1>
+          <p class="hero-subtitle">
+            Inspired by Iranian elementary-school books (<span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa("فارسی اوّلِ دَبِستان"))}</span>),
+            Anar teaches the script calmly and clearly — letters and vowels first, then warm words, grammar rules, and real sentences.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-ruby" data-start-lesson="${escapeHtml(nextLesson.id)}">
+              ${escapeHtml(ctaText)}
+            </button>
+            <button type="button" class="btn btn-soft" data-switch-view="alphabet">
+              Open Alphabet Notebook
+            </button>
+          </div>
+        </div>
+        <div class="hero-art-wrap">
+          <img
+            src="./assets/art/mascot-hero.jpg"
+            alt="Minimalist watercolor hedgehog in a sage-green scarf sitting beside a ruby pomegranate and an open notebook"
+            class="hero-art watercolor-art"
+          />
+          <div class="hero-caption">Fandogh, your quiet study companion</div>
+        </div>
+      </section>
+
+      <div class="roadmap-strip" aria-label="Four-stage curriculum">
+        <div class="roadmap-step">
+          <span class="roadmap-num">Stage 1</span>
+          <span class="roadmap-label">Alphabet &amp; Vowels</span>
+          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("آب · بابا"))}</span>
+        </div>
+        <div class="roadmap-step">
+          <span class="roadmap-num">Stage 2</span>
+          <span class="roadmap-label">First Words</span>
+          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("چای · خانه"))}</span>
+        </div>
+        <div class="roadmap-step">
+          <span class="roadmap-num">Stage 3</span>
+          <span class="roadmap-label">Clear Grammar</span>
+          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("سیبِ سُرخ"))}</span>
+        </div>
+        <div class="roadmap-step">
+          <span class="roadmap-num">Stage 4</span>
+          <span class="roadmap-label">Real Sentences</span>
+          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("چای گَرم اَست"))}</span>
+        </div>
+      </div>
+
+      <div class="units-stack">${unitsHtml}</div>
+    `;
+  }
+
+  // =========================================================================
+  // View 2: Alphabet Notebook (دفترِ الفبا)
+  // =========================================================================
+
+  function renderAlphabetView() {
+    const filtered = ALPHABET.filter((l) => {
+      if (alphabetFilter === "stubborn") return !l.connectsLeft;
+      if (alphabetFilter === "connectors") return l.connectsLeft;
+      if (alphabetFilter === "persian") return l.uniquelyPersian;
+      return true;
+    });
+
+    const vowelsHtml = VOWELS.map(
+      (v) => `
+      <div class="vowel-card">
+        <div class="vowel-card-type">${escapeHtml(v.type)}</div>
+        <div class="vowel-card-glyph fa" lang="fa" dir="rtl">${escapeHtml(v.glyph)}</div>
+        <div class="vowel-card-sound">${escapeHtml(v.sound)}</div>
+        <div class="vowel-card-ex">
+          <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa(v.exampleFa))}</span> · ${escapeHtml(v.exampleEn)}
+        </div>
+      </div>
+    `
+    ).join("");
+
+    const lettersHtml = filtered
+      .map((l) => {
+        const tagHtml = l.uniquelyPersian
+          ? `<span class="alpha-tag alpha-tag-persian">Persian</span>`
+          : !l.connectsLeft
+            ? `<span class="alpha-tag alpha-tag-stubborn">Right-only</span>`
+            : `<span></span>`;
+        return `
+        <button type="button" class="alpha-tile" data-open-letter="${escapeHtml(l.id)}">
+          <div class="alpha-tile-top">
+            <span>#${l.order}</span>
+            ${tagHtml}
+          </div>
+          <div class="alpha-tile-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.display)}</div>
+          <div class="alpha-tile-name">${escapeHtml(l.name)}</div>
+          <div class="alpha-tile-sound">${escapeHtml(l.sound.split("(")[0].trim())}</div>
+        </button>
+      `;
+      })
+      .join("");
+
+    return `
+      <div class="section-intro">
+        <h1>Alphabet Notebook <span class="fa-inline" style="color:var(--ruby);" lang="fa" dir="rtl">${escapeHtml(formatFa("دَفتَرِ اَلِفبا"))}</span></h1>
+        <p>
+          All 32 letters of the Persian alphabet set in Iranian textbook Naskh script. Tap any letter to inspect its four positional forms, listen to its example word, and practice tracing it on lined paper.
+        </p>
+      </div>
+
+      <h2 style="font-family:var(--font-serif);font-size:1.3rem;font-weight:500;margin:0 0 0.75rem;">
+        The 6 Persian Vowels (3 Long · 3 Short)
+      </h2>
+      <div class="vowels-banner">${vowelsHtml}</div>
+
+      <div class="filter-bar" role="group" aria-label="Filter letters">
+        <button type="button" class="filter-chip ${alphabetFilter === "all" ? "is-active" : ""}" data-alpha-filter="all">All 32 letters</button>
+        <button type="button" class="filter-chip ${alphabetFilter === "connectors" ? "is-active" : ""}" data-alpha-filter="connectors">Connectors (25)</button>
+        <button type="button" class="filter-chip ${alphabetFilter === "stubborn" ? "is-active" : ""}" data-alpha-filter="stubborn">Right-only / Non-connectors (7)</button>
+        <button type="button" class="filter-chip ${alphabetFilter === "persian" ? "is-active" : ""}" data-alpha-filter="persian">Uniquely Persian (4: پ چ ژ گ)</button>
+      </div>
+
+      <div class="alphabet-grid" aria-label="Persian alphabet grid, ordered right to left">
+        ${lettersHtml}
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // View 3: Grammar Guide (نُکته‌هایِ دَستور)
+  // =========================================================================
+
+  function renderGrammarView() {
+    return `
+      <div class="section-intro">
+        <h1>Clear Grammar Guide <span class="fa-inline" style="color:var(--ruby);" lang="fa" dir="rtl">${escapeHtml(formatFa("نُکته‌هایِ دَستور"))}</span></h1>
+        <p>
+          Persian grammar is famously regular — no grammatical gender (no he/she distinction!), no irregular noun plurals required at the beginner level, and one clean set of verb endings. Here are the four pillars covered in Units 1–4.
+        </p>
+      </div>
+
+      <div class="grammar-grid">
+        <article class="grammar-card">
+          <div class="grammar-card-head">
+            <h2>1. How Persian Letters Connect</h2>
+            <span class="grammar-card-fa fa" lang="fa" dir="rtl">اِتّصالِ حُروف</span>
+          </div>
+          <p>
+            Persian is written from <strong>right to left</strong> in connected script. Twenty-five letters hold hands on both sides. Only <strong>seven letters</strong> refuse to connect on their left:
+            <span class="fa-inline" style="color:var(--ruby);font-weight:700;" lang="fa" dir="rtl">ا · د · ذ · ر · ز · ژ · و</span>.
+            Whenever you see one of these seven, the next letter to its left simply starts fresh!
+          </p>
+          <div class="formula-row" dir="rtl">
+            <div class="formula-box">
+              <span class="formula-box-label">All connect</span>
+              <span class="formula-box-fa fa" lang="fa">سیب</span>
+              <span class="formula-box-en">س + ی + ب = sib</span>
+            </div>
+            <div class="formula-box">
+              <span class="formula-box-label">Breaks after ا</span>
+              <span class="formula-box-fa fa" lang="fa">بابا</span>
+              <span class="formula-box-en">با | با = bâbâ</span>
+            </div>
+            <div class="formula-box">
+              <span class="formula-box-label">Breaks after ا &amp; ر</span>
+              <span class="formula-box-fa fa" lang="fa">${escapeHtml(formatFa("اَنار"))}</span>
+              <span class="formula-box-en">ا | نا | ر = anâr</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="grammar-card">
+          <div class="grammar-card-head">
+            <h2>2. SOV Word Order &amp; “To Be”</h2>
+            <span class="grammar-card-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("فِعل دَر پایان‌ِ جُمله"))}</span>
+          </div>
+          <p>
+            In standard Persian sentences, the <strong>verb sits quietly at the end</strong> (Subject → Object / Adjective → Verb).
+          </p>
+          <div class="formula-row" dir="rtl">
+            <div class="formula-box">
+              <span class="formula-box-label">1. Subject</span>
+              <span class="formula-box-fa fa" lang="fa">${escapeHtml(formatFa("چای"))}</span>
+              <span class="formula-box-en">tea</span>
+            </div>
+            <span class="formula-plus">+</span>
+            <div class="formula-box">
+              <span class="formula-box-label">2. Description</span>
+              <span class="formula-box-fa fa" lang="fa">${escapeHtml(formatFa("گَرم"))}</span>
+              <span class="formula-box-en">warm</span>
+            </div>
+            <span class="formula-plus">+</span>
+            <div class="formula-box">
+              <span class="formula-box-label">3. Verb</span>
+              <span class="formula-box-fa fa" lang="fa">${escapeHtml(formatFa("اَست"))}</span>
+              <span class="formula-box-en">is</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="grammar-card">
+          <div class="grammar-card-head">
+            <h2>3. Ezafe (ـِ / -e): Adjectives &amp; Possession</h2>
+            <span class="grammar-card-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("کَسرِه‌یِ اِضافه"))}</span>
+          </div>
+          <p>
+            To link a noun to an adjective or its owner, add a gentle <strong>-e</strong> sound (or <strong>-ye</strong> after a vowel) to the end of the first noun.
+          </p>
+          <table class="example-table">
+            <thead>
+              <tr>
+                <th>Persian</th>
+                <th>Transliteration</th>
+                <th>Literal → Natural English</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa("سیبِ سُرخ"))}</td>
+                <td><em>sib-e sorkh</em></td>
+                <td>apple-<em>e</em> red → <strong>red apple</strong></td>
+              </tr>
+              <tr>
+                <td class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa("کِتابِ مَن"))}</td>
+                <td><em>ketâb-e man</em></td>
+                <td>book-<em>e</em> I → <strong>my book</strong></td>
+              </tr>
+              <tr>
+                <td class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa("خانه‌یِ بابا"))}</td>
+                <td><em>khâne-ye bâbâ</em></td>
+                <td>house-<em>ye</em> dad → <strong>dad's house</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="grammar-card">
+          <div class="grammar-card-head">
+            <h2>4. Personal Pronouns &amp; Verb Endings</h2>
+            <span class="grammar-card-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("ضَمیرها و شِناسه‌ها"))}</span>
+          </div>
+          <p>
+            Persian verbs match the subject using a single consistent set of endings. Notice also that <strong>او (u)</strong> means both <em>he</em> and <em>she</em>!
+          </p>
+          <table class="example-table">
+            <thead>
+              <tr>
+                <th>Pronoun</th>
+                <th>Ending</th>
+                <th>“To be”</th>
+                <th>“To have”</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa("مَن"))}</span> (I)</td>
+                <td><strong>-am</strong></td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("هَستَم"))}</td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("دارَم"))}</td>
+              </tr>
+              <tr>
+                <td><span class="fa-inline" lang="fa" dir="rtl">تو</span> (you)</td>
+                <td><strong>-i</strong></td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("هَستی"))}</td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("داری"))}</td>
+              </tr>
+              <tr>
+                <td><span class="fa-inline" lang="fa" dir="rtl">او</span> (he / she)</td>
+                <td><strong>-ad / ast</strong></td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("اَست"))}</td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("دارَد"))}</td>
+              </tr>
+              <tr>
+                <td><span class="fa-inline" lang="fa" dir="rtl">ما</span> (we)</td>
+                <td><strong>-im</strong></td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("هَستیم"))}</td>
+                <td class="fa" style="font-size:1.2rem;" lang="fa" dir="rtl">${escapeHtml(formatFa("داریم"))}</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // Tracing Pad (HTML5 Canvas with Iranian 1st-Grade Lined Paper Guide)
+  // =========================================================================
+
+  function initTracingCanvas(canvas, glyph) {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(rect.width, 280);
+    const height = Math.max(rect.height, 148);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    function drawGuide() {
+      ctx.clearRect(0, 0, width, height);
+
+      // Soft dashed upper guide
+      ctx.save();
+      ctx.strokeStyle = "rgba(118, 106, 96, 0.22)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(16, height * 0.3);
+      ctx.lineTo(width - 16, height * 0.3);
+      ctx.stroke();
+
+      // Classic elementary notebook baseline (خطِ زمینه)
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(184, 74, 68, 0.38)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(16, height * 0.68);
+      ctx.lineTo(width - 16, height * 0.68);
+      ctx.stroke();
+
+      // Ghosted Persian letter to trace
+      ctx.fillStyle = "rgba(118, 106, 96, 0.16)";
+      ctx.font = `400 84px "Parastoo", "Noto Naskh Arabic", serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(glyph, width / 2, height * 0.68);
+      ctx.restore();
+    }
+
+    drawGuide();
+
+    let drawing = false;
+    let lastPt = null;
+
+    function getPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    canvas.onpointerdown = (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      lastPt = getPos(e);
+      ctx.beginPath();
+      ctx.arc(lastPt.x, lastPt.y, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#3F5C45";
+      ctx.fill();
+    };
+
+    canvas.onpointermove = (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      const pt = getPos(e);
+      ctx.strokeStyle = "#3F5C45";
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(lastPt.x, lastPt.y);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+      lastPt = pt;
+    };
+
+    const endDraw = () => {
+      drawing = false;
+      lastPt = null;
+    };
+    canvas.onpointerup = endDraw;
+    canvas.onpointercancel = endDraw;
+
+    return { clear: drawGuide };
+  }
+
+  // =========================================================================
+  // Letter Study Modal (from Alphabet Notebook)
+  // =========================================================================
+
+  function openLetterModal(letterId) {
+    const l = getLetterById(letterId);
+    const modal = document.getElementById("letter-modal");
+    const content = document.getElementById("letter-modal-content");
+
+    content.innerHTML = `
+      <div class="step-kicker">Letter #${l.order} · ${l.connectsLeft ? "Connects both sides" : "Right-only (stubborn)"}</div>
+      <h2 class="step-heading" id="letter-modal-title">${escapeHtml(l.name)} (<span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(l.persianName)}</span>)</h2>
+
+      <div class="letter-hero" style="margin-top:0.85rem;">
+        <div class="notebook-stage">
+          <span class="fa-display" lang="fa" dir="rtl">${escapeHtml(l.display)}</span>
+        </div>
+        <div class="letter-hero-info">
+          <div class="sound-callout">${escapeHtml(l.sound)}</div>
+          <div>
+            <button type="button" class="audio-btn" data-speak="${escapeHtml(l.example.fa)}">
+              ${speakerIconSvg()}
+              <span>Hear example: <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa(l.example.fa))}</span> (${escapeHtml(l.example.translit)})</span>
+            </button>
+          </div>
+          <p style="margin:0.65rem 0 0;font-size:0.9rem;color:var(--ink-soft);">
+            Meaning: <strong>${escapeHtml(l.example.en)}</strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="forms-strip" aria-label="Four positional forms">
+        <div class="form-cell">
+          <div class="form-cell-label">Isolated</div>
+          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.isolated)}</div>
+        </div>
+        <div class="form-cell">
+          <div class="form-cell-label">Initial</div>
+          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.initial)}</div>
+        </div>
+        <div class="form-cell">
+          <div class="form-cell-label">Medial</div>
+          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.medial)}</div>
+        </div>
+        <div class="form-cell">
+          <div class="form-cell-label">Final</div>
+          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.final)}</div>
+        </div>
+      </div>
+
+      <div class="mnemonic-box">
+        <strong>Memory hint:</strong> ${escapeHtml(l.mnemonic)}
+      </div>
+
+      <div class="trace-section">
+        <div class="trace-header">
+          <span>Practice tracing on the 1st-grade baseline</span>
+          <button type="button" class="btn btn-soft btn-sm" id="modal-trace-clear">Clear</button>
+        </div>
+        <div class="trace-canvas-wrap">
+          <canvas id="modal-trace-canvas" class="trace-canvas"></canvas>
+        </div>
+      </div>
+    `;
+
+    modal.hidden = false;
+    requestAnimationFrame(() => {
+      const pad = initTracingCanvas(document.getElementById("modal-trace-canvas"), l.letter);
+      const clearBtn = document.getElementById("modal-trace-clear");
+      if (clearBtn && pad) clearBtn.onclick = pad.clear;
+    });
+  }
+
+  function closeLetterModal() {
+    document.getElementById("letter-modal").hidden = true;
+  }
+
+  // =========================================================================
+  // Interactive Lesson Runner
+  // =========================================================================
+
+  function shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function startLesson(lessonId) {
+    const lesson = ALL_LESSONS.find((l) => l.id === lessonId);
+    if (!lesson) return;
+
+    session = {
+      lesson,
+      stepIndex: 0,
+      checked: false,
+      isCorrect: false,
+      selectedOption: null,
+      builtIndices: [],
+      shuffledTiles: null,
+      matchState: null,
+      storyRevealed: {},
+      completed: false,
+    };
+
+    document.getElementById("lesson-overlay").hidden = false;
+    document.body.style.overflow = "hidden";
+    renderLessonStep();
+  }
+
+  function exitLesson() {
+    session = null;
+    document.getElementById("lesson-overlay").hidden = true;
+    document.body.style.overflow = "";
+    renderMain();
+  }
+
+  function prepareStepState(step) {
+    session.checked = false;
+    session.isCorrect = false;
+    session.selectedOption = null;
+    session.builtIndices = [];
+    session.storyRevealed = {};
+
+    if (step.type === "build_word") {
+      session.shuffledTiles = shuffleArray(step.tiles.map((t, idx) => ({ text: t, id: idx })));
+    } else {
+      session.shuffledTiles = null;
+    }
+
+    if (step.type === "match_pairs") {
+      session.matchState = {
+        left: shuffleArray(step.pairs.map((p, idx) => ({ id: idx, label: p.en }))),
+        right: shuffleArray(step.pairs.map((p, idx) => ({ id: idx, label: p.fa }))),
+        selectedLeft: null,
+        selectedRight: null,
+        matchedIds: [],
+        shakePair: null,
+      };
+    } else {
+      session.matchState = null;
+    }
+  }
+
+  function renderLessonStep() {
+    if (!session) return;
+    const { lesson, stepIndex, completed } = session;
+    const body = document.getElementById("lesson-body");
+    const feedback = document.getElementById("feedback-banner");
+    const actions = document.getElementById("lesson-actions");
+    const progressFill = document.getElementById("lesson-progress-fill");
+    const progressTrack = document.getElementById("lesson-progress-track");
+
+    document.getElementById("lesson-unit-tag").textContent = `Chapter ${lesson.unitNumber} · ${lesson.title}`;
+
+    if (completed) {
+      document.getElementById("lesson-step-counter").textContent = "Complete!";
+      progressFill.style.width = "100%";
+      progressTrack.setAttribute("aria-valuenow", "100");
+      feedback.hidden = true;
+
+      body.innerHTML = `
+        <div class="step-card celebrate-card">
+          <img
+            src="./assets/art/mascot-celebrate.jpg"
+            alt="Minimalist watercolor hedgehog joyfully holding a golden star and pomegranate blossom"
+            class="celebrate-art watercolor-art"
+          />
+          <div class="step-kicker">Lesson Complete · <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa("آفَرین!"))}</span></div>
+          <h2 class="step-heading">Wonderful work on “${escapeHtml(lesson.title)}”</h2>
+          <p class="step-lead" style="max-width:42ch;margin-inline:auto;">
+            Every letter and pattern you practice settles gently into memory. Take a breath, admire your progress, and continue whenever you're ready.
+          </p>
+          <div class="celebrate-pills">
+            <span class="celebrate-pill" style="color:var(--ruby-deep);background:var(--ruby-soft);border-color:var(--ruby-line);">
+              +${lesson.seeds} pomegranate seeds
+            </span>
+            <span class="celebrate-pill" style="color:var(--sage-deep);background:var(--sage-soft);border-color:var(--sage-line);">
+              ${state.completedIds.length} of ${ALL_LESSONS.length} lessons complete
+            </span>
+          </div>
+        </div>
+      `;
+
+      actions.innerHTML = `
+        <button type="button" class="btn btn-soft" id="celebrate-replay-btn">Practice again</button>
+        <button type="button" class="btn btn-primary" id="celebrate-done-btn">Back to Path</button>
+      `;
+      document.getElementById("celebrate-replay-btn").onclick = () => startLesson(lesson.id);
+      document.getElementById("celebrate-done-btn").onclick = exitLesson;
+      return;
+    }
+
+    const step = lesson.steps[stepIndex];
+    const pct = Math.round((stepIndex / lesson.steps.length) * 100);
+    document.getElementById("lesson-step-counter").textContent = `Card ${stepIndex + 1} of ${lesson.steps.length}`;
+    progressFill.style.width = `${pct}%`;
+    progressTrack.setAttribute("aria-valuenow", String(pct));
+
+    // Only initialize step-specific state if needed
+    if (step.type === "build_word" && !session.shuffledTiles) prepareStepState(step);
+    if (step.type === "match_pairs" && !session.matchState) prepareStepState(step);
+
+    // Render step body by type
+    if (step.type === "teach_rule") {
+      body.innerHTML = renderTeachRuleStep(step);
+    } else if (step.type === "teach_letter") {
+      body.innerHTML = renderTeachLetterStep(step);
+      requestAnimationFrame(() => {
+        const pad = initTracingCanvas(document.getElementById("step-trace-canvas"), step.traceGlyph || getLetterById(step.letterId).letter);
+        const clearBtn = document.getElementById("step-trace-clear");
+        if (clearBtn && pad) clearBtn.onclick = pad.clear;
+      });
+    } else if (step.type === "mcq") {
+      body.innerHTML = renderMcqStep(step);
+    } else if (step.type === "build_word") {
+      body.innerHTML = renderBuildWordStep(step);
+    } else if (step.type === "match_pairs") {
+      body.innerHTML = renderMatchPairsStep(step);
+    } else if (step.type === "story_read") {
+      body.innerHTML = renderStoryStep(step);
+    }
+
+    renderLessonFooter(step);
+  }
+
+  function renderTeachRuleStep(step) {
+    const formulaHtml = step.formula
+      ? `<div class="formula-row" dir="rtl">${step.formula
+          .map(
+            (f) => `
+          <div class="formula-box">
+            <span class="formula-box-label">${escapeHtml(f.label)}</span>
+            <span class="formula-box-fa fa" lang="fa">${escapeHtml(formatFa(f.fa))}</span>
+            <span class="formula-box-en">${escapeHtml(f.en)}</span>
+          </div>`
+          )
+          .join("")}</div>`
+      : "";
+
+    const showcaseHtml = step.showcaseFa
+      ? `<div class="prompt-showcase">
+          <div class="fa-large" lang="fa" dir="rtl">${escapeHtml(formatFa(step.showcaseFa))}</div>
+          ${step.showcaseCaption ? `<div class="prompt-translit">${escapeHtml(step.showcaseCaption)}</div>` : ""}
+        </div>`
+      : "";
+
+    const pointsHtml = (step.points || [])
+      .map(
+        (p) => `
+        <div class="mnemonic-box" style="background:var(--paper);border-color:var(--line);margin:0.65rem 0;">
+          <strong>${escapeHtml(p.label)}</strong>
+          <div>${escapeHtml(p.text)}</div>
+        </div>`
+      )
+      .join("");
+
+    return `
+      <div class="step-card">
+        <div class="step-kicker step-kicker-sky">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.title)}</h2>
+        <p class="step-lead">${escapeHtml(step.lead)}</p>
+        ${formulaHtml}
+        ${showcaseHtml}
+        ${pointsHtml}
+      </div>
+    `;
+  }
+
+  function renderTeachLetterStep(step) {
+    const l = getLetterById(step.letterId);
+    return `
+      <div class="step-card">
+        <div class="step-kicker">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.title)}</h2>
+        <p class="step-lead">${escapeHtml(step.lead)}</p>
+
+        <div class="letter-hero">
+          <div class="notebook-stage">
+            <span class="fa-display" lang="fa" dir="rtl">${escapeHtml(l.display)}</span>
+          </div>
+          <div class="letter-hero-info">
+            <div>
+              <span class="sound-callout">${escapeHtml(l.sound)}</span>
+              <span class="connector-note">${l.connectsLeft ? "Connects both sides" : "Right-only connector"}</span>
+            </div>
+            <div style="margin-top:0.55rem;">
+              <button type="button" class="audio-btn" data-speak="${escapeHtml(l.example.fa)}">
+                ${speakerIconSvg()}
+                <span>Listen: <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa(l.example.fa))}</span> (${escapeHtml(l.example.translit)} · ${escapeHtml(l.example.en)})</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="forms-strip" aria-label="Positional forms of ${escapeHtml(l.name)}">
+          <div class="form-cell">
+            <div class="form-cell-label">Isolated</div>
+            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.isolated)}</div>
+          </div>
+          <div class="form-cell">
+            <div class="form-cell-label">Initial</div>
+            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.initial)}</div>
+          </div>
+          <div class="form-cell">
+            <div class="form-cell-label">Medial</div>
+            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.medial)}</div>
+          </div>
+          <div class="form-cell">
+            <div class="form-cell-label">Final</div>
+            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.final)}</div>
+          </div>
+        </div>
+
+        <div class="mnemonic-box">
+          <strong>Remember it:</strong> ${escapeHtml(l.mnemonic)}
+          ${step.extraTip ? `<div style="margin-top:0.35rem;">${escapeHtml(step.extraTip)}</div>` : ""}
+        </div>
+
+        <div class="trace-section">
+          <div class="trace-header">
+            <span>Optional: trace <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(step.traceGlyph || l.letter)}</span> on the schoolbook line</span>
+            <button type="button" class="btn btn-soft btn-sm" id="step-trace-clear">Clear</button>
+          </div>
+          <div class="trace-canvas-wrap">
+            <canvas id="step-trace-canvas" class="trace-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMcqStep(step) {
+    const showcase =
+      step.showcaseFa || step.audioText
+        ? `<div class="prompt-showcase">
+            ${step.showcaseFa ? `<div class="fa-display" lang="fa" dir="rtl">${escapeHtml(formatFa(step.showcaseFa))}</div>` : ""}
+            ${
+              step.audioText
+                ? `<button type="button" class="audio-btn" data-speak="${escapeHtml(step.audioText)}">${speakerIconSvg()}<span>Hear pronunciation</span></button>`
+                : ""
+            }
+          </div>`
+        : "";
+
+    const optionsHtml = step.options
+      .map((opt, idx) => {
+        const classes = ["option-btn"];
+        if (session.selectedOption === idx) classes.push("is-selected");
+        if (session.checked) {
+          if (opt.correct) classes.push("is-correct");
+          else if (session.selectedOption === idx) classes.push("is-wrong");
+        }
+        return `
+          <button
+            type="button"
+            class="${classes.join(" ")}"
+            data-mcq-option="${idx}"
+            ${session.checked ? "disabled" : ""}
+          >
+            <span class="option-key">${idx + 1}</span>
+            ${opt.fa ? `<span class="fa fa-large" lang="fa" dir="rtl">${escapeHtml(formatFa(opt.fa))}</span>` : ""}
+            ${opt.label ? `<span style="font-weight:600;">${escapeHtml(opt.label)}</span>` : ""}
+            ${opt.sub ? `<span class="option-sub">${escapeHtml(opt.sub)}</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="step-card">
+        <div class="step-kicker step-kicker-ruby">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.prompt)}</h2>
+        ${showcase}
+        <div class="options-grid">${optionsHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderBuildWordStep(step) {
+    const tiles = session.shuffledTiles || [];
+    const placedTiles = session.builtIndices.map((idx) => tiles[idx]);
+    const joined =
+      step.joinMode === "words"
+        ? placedTiles.map((t) => t.text).join(" ")
+        : placedTiles.map((t) => t.text).join("");
+
+    const trayHtml = placedTiles.length
+      ? placedTiles
+          .map(
+            (t, pos) => `
+          <button
+            type="button"
+            class="tile-chip tile-chip-placed fa"
+            lang="fa"
+            dir="rtl"
+            data-remove-built="${pos}"
+            ${session.checked ? "disabled" : ""}
+          >${escapeHtml(formatFa(t.text))}</button>`
+          )
+          .join("")
+      : `<span class="builder-placeholder">Tap tiles below in Persian order (Right → Left)</span>`;
+
+    const bankHtml = tiles
+      .map((t, idx) => {
+        const used = session.builtIndices.includes(idx);
+        return `
+          <button
+            type="button"
+            class="tile-chip fa ${used ? "is-used" : ""}"
+            lang="fa"
+            dir="rtl"
+            data-add-tile="${idx}"
+            ${used || session.checked ? "disabled" : ""}
+          >${escapeHtml(formatFa(t.text))}</button>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="step-card">
+        <div class="step-kicker step-kicker-ruby">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.prompt)}</h2>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem;">
+          <span class="prompt-translit">Target: ${escapeHtml(step.targetTranslit)}</span>
+          ${
+            step.audioText
+              ? `<button type="button" class="audio-btn" data-speak="${escapeHtml(step.audioText)}">${speakerIconSvg()}<span>Hear target</span></button>`
+              : ""
+          }
+        </div>
+
+        <div class="builder-tray" aria-label="Selected Persian tiles">${trayHtml}</div>
+
+        <div class="builder-joined-preview">
+          ${
+            joined
+              ? `<span style="font-size:0.78rem;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.06em;font-weight:700;">Preview</span>
+                 <span class="fa fa-large" lang="fa" dir="rtl">${escapeHtml(formatFa(joined))}</span>`
+              : `<span style="font-size:0.84rem;color:var(--ink-muted);">Your connected Persian script appears here</span>`
+          }
+        </div>
+
+        <div class="builder-bank" aria-label="Available Persian tiles">${bankHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderMatchPairsStep(step) {
+    const ms = session.matchState;
+    const leftHtml = ms.left
+      .map((item) => {
+        const matched = ms.matchedIds.includes(item.id);
+        const selected = ms.selectedLeft === item.id;
+        const shaking = ms.shakePair && ms.shakePair.left === item.id;
+        return `
+          <button
+            type="button"
+            class="match-btn ${matched ? "is-matched" : ""} ${selected ? "is-selected" : ""} ${shaking ? "is-shake" : ""}"
+            data-match-left="${item.id}"
+            ${matched ? "disabled" : ""}
+          >
+            <span style="font-weight:600;font-size:0.93rem;">${escapeHtml(item.label)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    const rightHtml = ms.right
+      .map((item) => {
+        const matched = ms.matchedIds.includes(item.id);
+        const selected = ms.selectedRight === item.id;
+        const shaking = ms.shakePair && ms.shakePair.right === item.id;
+        return `
+          <button
+            type="button"
+            class="match-btn ${matched ? "is-matched" : ""} ${selected ? "is-selected" : ""} ${shaking ? "is-shake" : ""}"
+            data-match-right="${item.id}"
+            ${matched ? "disabled" : ""}
+          >
+            <span class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa(item.label))}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="step-card">
+        <div class="step-kicker step-kicker-ruby">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.prompt)}</h2>
+        <p class="step-lead">Tap one Persian word and its matching meaning. (${ms.matchedIds.length} of ${step.pairs.length} paired)</p>
+        <div class="match-board">
+          <div class="match-col">
+            <div class="match-col-label">Sound &amp; Meaning</div>
+            ${leftHtml}
+          </div>
+          <div class="match-col">
+            <div class="match-col-label">Persian</div>
+            ${rightHtml}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderStoryStep(step) {
+    const linesHtml = step.lines
+      .map((line, idx) => {
+        const revealed = Boolean(session.storyRevealed[idx]);
+        return `
+          <div class="story-line">
+            <div class="story-line-top">
+              <button type="button" class="audio-btn" data-speak="${escapeHtml(line.fa)}" aria-label="Listen to line ${idx + 1}">
+                ${speakerIconSvg()}
+              </button>
+              <div class="story-line-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa(line.fa))}</div>
+            </div>
+            <div class="story-line-translit">${escapeHtml(line.translit)}</div>
+            ${
+              revealed
+                ? `<div class="story-line-en">${escapeHtml(line.en)}</div>`
+                : `<div><button type="button" class="link-btn" data-reveal-story="${idx}">Show English translation</button></div>`
+            }
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="step-card">
+        <div class="step-kicker step-kicker-sky">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.title)}</h2>
+        <p class="step-lead">${escapeHtml(step.lead)}</p>
+        <div class="story-lines">${linesHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderLessonFooter(step) {
+    const feedback = document.getElementById("feedback-banner");
+    const actions = document.getElementById("lesson-actions");
+    const isPassive = step.type === "teach_rule" || step.type === "teach_letter" || step.type === "story_read";
+    const isMatchDone = step.type === "match_pairs" && session.matchState.matchedIds.length === step.pairs.length;
+
+    if (session.checked) {
+      feedback.hidden = false;
+      feedback.className = `feedback-banner ${session.isCorrect ? "is-correct" : "is-wrong"}`;
+      feedback.innerHTML = `
+        <strong>${session.isCorrect ? "آفَرین! Nicely done." : "Not quite — take a closer look:"}</strong>
+        <span>${escapeHtml(step.explanation || "Keep going, you're building great intuition.")}</span>
+      `;
+    } else if (isMatchDone) {
+      feedback.hidden = false;
+      feedback.className = "feedback-banner is-correct";
+      feedback.innerHTML = `<strong>All pairs matched!</strong><span>Every word is clicking into place.</span>`;
+    } else {
+      feedback.hidden = true;
+    }
+
+    const canGoBack = session.stepIndex > 0;
+    const backBtn = canGoBack
+      ? `<button type="button" class="btn btn-soft" id="lesson-back-btn">Back</button>`
+      : `<span></span>`;
+
+    if (isPassive || isMatchDone || session.checked) {
+      const nextLabel = session.stepIndex === session.lesson.steps.length - 1 ? "Finish Lesson" : "Continue";
+      const retryBtn =
+        session.checked && !session.isCorrect
+          ? `<button type="button" class="btn btn-soft" id="lesson-retry-btn">Try again</button>`
+          : backBtn;
+      actions.innerHTML = `
+        ${retryBtn}
+        <button type="button" class="btn btn-primary" id="lesson-next-btn">${nextLabel}</button>
+      `;
+      if (document.getElementById("lesson-back-btn")) {
+        document.getElementById("lesson-back-btn").onclick = goPrevStep;
+      }
+      if (document.getElementById("lesson-retry-btn")) {
+        document.getElementById("lesson-retry-btn").onclick = () => {
+          prepareStepState(step);
+          renderLessonStep();
+        };
+      }
+      document.getElementById("lesson-next-btn").onclick = goNextStep;
+      return;
+    }
+
+    if (step.type === "match_pairs") {
+      actions.innerHTML = `
+        ${backBtn}
+        <span style="font-size:0.86rem;color:var(--ink-muted);">Match all ${step.pairs.length} pairs to continue</span>
+      `;
+      if (document.getElementById("lesson-back-btn")) {
+        document.getElementById("lesson-back-btn").onclick = goPrevStep;
+      }
+      return;
+    }
+
+    const canCheck =
+      (step.type === "mcq" && session.selectedOption !== null) ||
+      (step.type === "build_word" && session.builtIndices.length > 0);
+
+    actions.innerHTML = `
+      ${backBtn}
+      <button type="button" class="btn btn-ruby" id="lesson-check-btn" ${canCheck ? "" : "disabled"}>
+        Check Answer
+      </button>
+    `;
+    if (document.getElementById("lesson-back-btn")) {
+      document.getElementById("lesson-back-btn").onclick = goPrevStep;
+    }
+    document.getElementById("lesson-check-btn").onclick = checkCurrentStep;
+  }
+
+  function checkCurrentStep() {
+    if (!session) return;
+    const step = session.lesson.steps[session.stepIndex];
+    if (step.type === "mcq") {
+      const chosen = step.options[session.selectedOption];
+      session.isCorrect = Boolean(chosen && chosen.correct);
+      session.checked = true;
+    } else if (step.type === "build_word") {
+      const tiles = session.shuffledTiles || [];
+      const built =
+        step.joinMode === "words"
+          ? session.builtIndices.map((i) => tiles[i].text).join(" ")
+          : session.builtIndices.map((i) => tiles[i].text).join("");
+      session.isCorrect = normalizeFa(built) === normalizeFa(step.target);
+      session.checked = true;
+    }
+    playChime(session.isCorrect ? "good" : "bad");
+    renderLessonStep();
+  }
+
+  function goPrevStep() {
+    if (!session || session.stepIndex <= 0) return;
+    session.stepIndex -= 1;
+    prepareStepState(session.lesson.steps[session.stepIndex]);
+    renderLessonStep();
+  }
+
+  function goNextStep() {
+    if (!session) return;
+    if (session.stepIndex < session.lesson.steps.length - 1) {
+      session.stepIndex += 1;
+      prepareStepState(session.lesson.steps[session.stepIndex]);
+      renderLessonStep();
+    } else {
+      // Complete lesson!
+      const alreadyDone = state.completedIds.includes(session.lesson.id);
+      if (!alreadyDone) {
+        state.completedIds.push(session.lesson.id);
+        state.seeds += session.lesson.seeds;
+        saveState();
+        syncChrome();
+      }
+      session.completed = true;
+      playChime("celebrate");
+      renderLessonStep();
+    }
+  }
+
+  function handleMatchTap(side, id) {
+    if (!session || !session.matchState) return;
+    const ms = session.matchState;
+    if (ms.matchedIds.includes(id)) return;
+    ms.shakePair = null;
+
+    if (side === "left") ms.selectedLeft = ms.selectedLeft === id ? null : id;
+    if (side === "right") {
+      ms.selectedRight = ms.selectedRight === id ? null : id;
+      const rightItem = ms.right.find((r) => r.id === id);
+      if (rightItem) speakPersian(rightItem.label);
+    }
+
+    if (ms.selectedLeft !== null && ms.selectedRight !== null) {
+      if (ms.selectedLeft === ms.selectedRight) {
+        ms.matchedIds.push(ms.selectedLeft);
+        ms.selectedLeft = null;
+        ms.selectedRight = null;
+        playChime("good");
+      } else {
+        ms.shakePair = { left: ms.selectedLeft, right: ms.selectedRight };
+        ms.selectedLeft = null;
+        ms.selectedRight = null;
+        playChime("bad");
+      }
+    }
+
+    renderLessonStep();
+  }
+
+  // =========================================================================
+  // Master Render & Event Delegation
+  // =========================================================================
+
+  function renderMain() {
+    syncChrome();
+    const main = document.getElementById("app-main");
+    if (activeView === "alphabet") {
+      main.innerHTML = renderAlphabetView();
+    } else if (activeView === "grammar") {
+      main.innerHTML = renderGrammarView();
+    } else {
+      main.innerHTML = renderPathView();
+    }
+  }
+
+  function toggleVowels() {
+    state.showVowels = !state.showVowels;
+    saveState();
+    syncChrome();
+    if (session) {
+      renderLessonStep();
+    } else {
+      renderMain();
+    }
+  }
+
+  // Global delegated clicks
+  document.addEventListener("click", (e) => {
+    const speakBtn = e.target.closest("[data-speak]");
+    if (speakBtn) {
+      speakPersian(speakBtn.dataset.speak);
+      return;
+    }
+
+    const navBtn = e.target.closest(".nav-btn");
+    if (navBtn) {
+      activeView = navBtn.dataset.view;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      renderMain();
+      return;
+    }
+
+    const switchBtn = e.target.closest("[data-switch-view]");
+    if (switchBtn) {
+      activeView = switchBtn.dataset.switchView;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      renderMain();
+      return;
+    }
+
+    const startBtn = e.target.closest("[data-start-lesson]");
+    if (startBtn && !startBtn.disabled) {
+      startLesson(startBtn.dataset.startLesson);
+      return;
+    }
+
+    const filterBtn = e.target.closest("[data-alpha-filter]");
+    if (filterBtn) {
+      alphabetFilter = filterBtn.dataset.alphaFilter;
+      renderMain();
+      return;
+    }
+
+    const letterTile = e.target.closest("[data-open-letter]");
+    if (letterTile) {
+      openLetterModal(letterTile.dataset.openLetter);
+      return;
+    }
+
+    // Lesson interactions
+    const mcqBtn = e.target.closest("[data-mcq-option]");
+    if (mcqBtn && session && !session.checked) {
+      session.selectedOption = Number(mcqBtn.dataset.mcqOption);
+      renderLessonStep();
+      return;
+    }
+
+    const addTile = e.target.closest("[data-add-tile]");
+    if (addTile && session && !session.checked) {
+      const idx = Number(addTile.dataset.addTile);
+      if (!session.builtIndices.includes(idx)) {
+        session.builtIndices.push(idx);
+        renderLessonStep();
+      }
+      return;
+    }
+
+    const removeBuilt = e.target.closest("[data-remove-built]");
+    if (removeBuilt && session && !session.checked) {
+      const pos = Number(removeBuilt.dataset.removeBuilt);
+      session.builtIndices.splice(pos, 1);
+      renderLessonStep();
+      return;
+    }
+
+    const matchL = e.target.closest("[data-match-left]");
+    if (matchL && session) {
+      handleMatchTap("left", Number(matchL.dataset.matchLeft));
+      return;
+    }
+
+    const matchR = e.target.closest("[data-match-right]");
+    if (matchR && session) {
+      handleMatchTap("right", Number(matchR.dataset.matchRight));
+      return;
+    }
+
+    const revealStory = e.target.closest("[data-reveal-story]");
+    if (revealStory && session) {
+      session.storyRevealed[Number(revealStory.dataset.revealStory)] = true;
+      renderLessonStep();
+    }
+  });
+
+  // Static controls
+  document.getElementById("brand-home").addEventListener("click", (e) => {
+    e.preventDefault();
+    activeView = "path";
+    renderMain();
+  });
+
+  document.getElementById("global-vowel-toggle").addEventListener("click", toggleVowels);
+  document.getElementById("lesson-vowel-toggle").addEventListener("click", toggleVowels);
+  document.getElementById("lesson-exit-btn").addEventListener("click", exitLesson);
+  document.getElementById("letter-modal-close").addEventListener("click", closeLetterModal);
+
+  document.getElementById("letter-modal").addEventListener("click", (e) => {
+    if (e.target.id === "letter-modal") closeLetterModal();
+  });
+
+  document.getElementById("unlock-all-toggle").addEventListener("change", (e) => {
+    state.unlockAll = e.target.checked;
+    saveState();
+    renderMain();
+  });
+
+  document.getElementById("reset-progress-btn").addEventListener("click", () => {
+    if (window.confirm("Reset your completed lessons and pomegranate seeds?")) {
+      state.completedIds = [];
+      state.seeds = 0;
+      saveState();
+      renderMain();
+    }
+  });
+
+  // Keyboard shortcuts inside lessons (1-4 for MCQ, Enter for Check/Continue, Esc to close)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!document.getElementById("letter-modal").hidden) {
+        closeLetterModal();
+      } else if (session) {
+        exitLesson();
+      }
+      return;
+    }
+
+    if (!session || session.completed) return;
+    const step = session.lesson.steps[session.stepIndex];
+
+    if (step.type === "mcq" && !session.checked && ["1", "2", "3", "4"].includes(e.key)) {
+      const idx = Number(e.key) - 1;
+      if (idx < step.options.length) {
+        session.selectedOption = idx;
+        renderLessonStep();
+      }
+    } else if (e.key === "Enter") {
+      const checkBtn = document.getElementById("lesson-check-btn");
+      const nextBtn = document.getElementById("lesson-next-btn");
+      if (checkBtn && !checkBtn.disabled) {
+        e.preventDefault();
+        checkBtn.click();
+      } else if (nextBtn && !nextBtn.disabled) {
+        e.preventDefault();
+        nextBtn.click();
+      }
+    }
+  });
+
+  // Initial render
+  renderMain();
+})();
