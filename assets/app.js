@@ -16,14 +16,43 @@
   // Persistent State
   // =========================================================================
 
+  const DAILY_GOAL_SEEDS = 50;
+  const MAX_HEARTS = 5;
+
+  function todayKey() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function yesterdayKey() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
+        const today = todayKey();
+        const isToday = parsed.todayDate === today;
+        const streakAlive =
+          parsed.lastPracticeDate === today || parsed.lastPracticeDate === yesterdayKey();
         return {
           completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
+          lessonStars: parsed.lessonStars && typeof parsed.lessonStars === "object" ? parsed.lessonStars : {},
           seeds: Number.isFinite(parsed.seeds) ? parsed.seeds : 0,
+          streak: streakAlive && Number.isFinite(parsed.streak) ? parsed.streak : 0,
+          lastPracticeDate: parsed.lastPracticeDate || null,
+          todayDate: today,
+          todaySeeds: isToday && Number.isFinite(parsed.todaySeeds) ? parsed.todaySeeds : 0,
           showVowels: parsed.showVowels !== false,
           unlockAll: parsed.unlockAll === true,
         };
@@ -33,10 +62,34 @@
     }
     return {
       completedIds: [],
+      lessonStars: {},
       seeds: 0,
+      streak: 0,
+      lastPracticeDate: null,
+      todayDate: todayKey(),
+      todaySeeds: 0,
       showVowels: true,
       unlockAll: false,
     };
+  }
+
+  function recordDailyPractice(earnedSeeds) {
+    const today = todayKey();
+    if (state.todayDate !== today) {
+      state.todayDate = today;
+      state.todaySeeds = 0;
+    }
+    state.seeds += earnedSeeds;
+    state.todaySeeds += earnedSeeds;
+
+    if (state.lastPracticeDate !== today) {
+      if (state.lastPracticeDate === yesterdayKey()) {
+        state.streak = (state.streak || 0) + 1;
+      } else {
+        state.streak = 1;
+      }
+      state.lastPracticeDate = today;
+    }
   }
 
   let state = loadState();
@@ -137,7 +190,7 @@
     }
   }
 
-  function speakPersian(text, btnEl = null) {
+  function speakPersian(text, btnEl = null, playbackRate = 1.0) {
     const key = normalizeAudioKey(text);
     if (!key) return;
 
@@ -159,6 +212,7 @@
     if (clipUrl) {
       try {
         const audio = new Audio(clipUrl);
+        audio.playbackRate = playbackRate;
         activeAudioEl = audio;
         if (btnEl) {
           activeAudioBtn = btnEl;
@@ -171,13 +225,13 @@
         audio.addEventListener("ended", finish);
         audio.addEventListener("error", () => {
           finish();
-          speakWithWebSpeechFallback(key);
+          speakWithWebSpeechFallback(key, null, playbackRate);
         });
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === "function") {
           playPromise.catch(() => {
             finish();
-            speakWithWebSpeechFallback(key);
+            speakWithWebSpeechFallback(key, null, playbackRate);
           });
         }
         return;
@@ -186,10 +240,10 @@
       }
     }
 
-    speakWithWebSpeechFallback(key, btnEl);
+    speakWithWebSpeechFallback(key, btnEl, playbackRate);
   }
 
-  function speakWithWebSpeechFallback(cleanText, btnEl = null) {
+  function speakWithWebSpeechFallback(cleanText, btnEl = null, playbackRate = 1.0) {
     if ("speechSynthesis" in window) {
       try {
         const voices = window.speechSynthesis.getVoices();
@@ -199,7 +253,7 @@
           const utter = new SpeechSynthesisUtterance(cleanText);
           utter.lang = "fa-IR";
           utter.voice = faVoice;
-          utter.rate = 0.85;
+          utter.rate = Math.max(0.5, 0.85 * playbackRate);
           if (btnEl) {
             activeAudioBtn = btnEl;
             btnEl.classList.add("is-playing");
@@ -245,6 +299,8 @@
   function syncChrome() {
     document.getElementById("stat-seeds").textContent = String(state.seeds);
     document.getElementById("stat-done").textContent = `${state.completedIds.length}/${ALL_LESSONS.length}`;
+    const streakEl = document.getElementById("stat-streak");
+    if (streakEl) streakEl.textContent = String(state.streak || 0);
 
     const gToggle = document.getElementById("global-vowel-toggle");
     gToggle.setAttribute("aria-pressed", String(state.showVowels));
@@ -286,12 +342,18 @@
 
     const unitsHtml = UNITS.map((unit) => {
       const unitDone = unit.lessons.filter((l) => state.completedIds.includes(l.id)).length;
+      const unitPct = Math.round((unitDone / unit.lessons.length) * 100);
       const cardsHtml = unit.lessons
         .map((lesson, idx) => {
           const isDone = state.completedIds.includes(lesson.id);
           const unlocked = isLessonUnlocked(lesson.id);
           const isCurrent = lesson.id === nextId && !isDone;
-          const statusLabel = isDone ? "Completed" : isCurrent ? "Up next" : unlocked ? "Ready" : "Locked";
+          const stars = state.lessonStars[lesson.id] || (isDone ? 3 : 0);
+          const starsHtml = isDone
+            ? `<span class="lesson-stars" aria-label="${stars} of 3 stars">${[1, 2, 3]
+                .map((n) => `<span class="${n <= stars ? "" : "star-empty"}">★</span>`)
+                .join("")}</span>`
+            : `<span class="lesson-status-pill">${isCurrent ? "Up next" : unlocked ? "Ready" : "Locked"}</span>`;
           const cls = [
             "lesson-card",
             isDone ? "is-done" : "",
@@ -310,13 +372,13 @@
             >
               <div class="lesson-card-top">
                 <span class="lesson-badge-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa(lesson.badgeFa))}</span>
-                <span class="lesson-status-pill">${statusLabel}</span>
+                ${starsHtml}
               </div>
               <h3 class="lesson-card-title">${unit.number}.${idx + 1} ${escapeHtml(lesson.title)}</h3>
               <p class="lesson-card-summary">${escapeHtml(lesson.summary)}</p>
               <div class="lesson-card-meta">
                 <span>${escapeHtml(lesson.duration)} · ${lesson.steps.length} cards</span>
-                <span>+${lesson.seeds} seeds</span>
+                <span>${isDone ? "Replay +5" : `+${lesson.seeds} seeds`}</span>
               </div>
             </button>
           `;
@@ -340,6 +402,9 @@
                 <span class="unit-title-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa(unit.titleFa))}</span>
               </div>
               <p class="unit-desc">${escapeHtml(unit.subtitle)}</p>
+              <div class="unit-progress-bar" aria-hidden="true">
+                <div class="unit-progress-fill" style="width:${unitPct}%;"></div>
+              </div>
             </div>
           </div>
           <div class="lesson-grid">${cardsHtml}</div>
@@ -347,22 +412,34 @@
       `;
     }).join("");
 
+    const todayPct = Math.min(100, Math.round((state.todaySeeds / DAILY_GOAL_SEEDS) * 100));
+    const goalReached = state.todaySeeds >= DAILY_GOAL_SEEDS;
+
     return `
       <section class="hero-card" aria-label="Welcome to Anar">
         <div>
-          <div class="hero-eyebrow">Structured Persian Primer · For English Speakers</div>
+          <div class="hero-eyebrow">Structured Persian Primer · 6 Chapters · ${ALL_LESSONS.length} Lessons</div>
           <h1 class="hero-title">Learn Persian from the very first letter.</h1>
           <p class="hero-subtitle">
             Inspired by Iranian elementary-school books (<span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa("فارسی اوّلِ دَبِستان"))}</span>),
-            Anar teaches the script calmly and clearly — letters and vowels first, then warm words, grammar rules, and real sentences.
+            Anar blends structured lessons with gentle daily practice—alphabet and vowels first, then words, grammar, numbers, verbs, and real conversations.
           </p>
           <div class="hero-actions">
             <button type="button" class="btn btn-ruby" data-start-lesson="${escapeHtml(nextLesson.id)}">
               ${escapeHtml(ctaText)}
             </button>
-            <button type="button" class="btn btn-soft" data-switch-view="alphabet">
-              Open Alphabet Notebook
+            <button type="button" class="btn btn-soft" id="quick-review-btn">
+              Quick 5-Card Review (+15)
             </button>
+          </div>
+          <div class="daily-goal-box" aria-label="Daily seed goal">
+            <div class="daily-goal-head">
+              <span>${goalReached ? `<strong class="daily-goal-done">Daily goal reached!</strong>` : `<strong>Daily Goal</strong> · ${state.todaySeeds} / ${DAILY_GOAL_SEEDS} seeds`}</span>
+              <span>${state.streak > 0 ? `${state.streak}-day streak` : "Start your streak today"}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${todayPct}%;"></div>
+            </div>
           </div>
         </div>
         <div class="hero-art-wrap">
@@ -375,26 +452,26 @@
         </div>
       </section>
 
-      <div class="roadmap-strip" aria-label="Four-stage curriculum">
+      <div class="roadmap-strip" aria-label="Curriculum progression">
         <div class="roadmap-step">
-          <span class="roadmap-num">Stage 1</span>
+          <span class="roadmap-num">Ch 1</span>
           <span class="roadmap-label">Alphabet &amp; Vowels</span>
           <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("آب · بابا"))}</span>
         </div>
         <div class="roadmap-step">
-          <span class="roadmap-num">Stage 2</span>
-          <span class="roadmap-label">First Words</span>
-          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("چای · خانه"))}</span>
-        </div>
-        <div class="roadmap-step">
-          <span class="roadmap-num">Stage 3</span>
-          <span class="roadmap-label">Clear Grammar</span>
+          <span class="roadmap-num">Ch 2–3</span>
+          <span class="roadmap-label">Words &amp; Grammar</span>
           <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("سیبِ سُرخ"))}</span>
         </div>
         <div class="roadmap-step">
-          <span class="roadmap-num">Stage 4</span>
-          <span class="roadmap-label">Real Sentences</span>
-          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("چای گَرم اَست"))}</span>
+          <span class="roadmap-num">Ch 4–5</span>
+          <span class="roadmap-label">Stories &amp; Colors</span>
+          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("دو گُلِ زَرد"))}</span>
+        </div>
+        <div class="roadmap-step">
+          <span class="roadmap-num">Ch 6</span>
+          <span class="roadmap-label">Verbs &amp; Dialogue</span>
+          <span class="roadmap-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("چای می\u200Cنوشی؟"))}</span>
         </div>
       </div>
 
@@ -933,10 +1010,41 @@
   function startLesson(lessonId) {
     const lesson = ALL_LESSONS.find((l) => l.id === lessonId);
     if (!lesson) return;
+    launchSession(lesson, false);
+  }
 
+  function startQuickReview() {
+    // Pull interactive exercises from completed/unlocked lessons (fallback to Unit 1-2)
+    const eligibleLessons = ALL_LESSONS.filter(
+      (l) => state.completedIds.includes(l.id) || isLessonUnlocked(l.id)
+    );
+    const poolLessons = eligibleLessons.length >= 2 ? eligibleLessons : ALL_LESSONS.slice(0, 6);
+    const interactiveSteps = poolLessons.flatMap((l) =>
+      l.steps.filter((s) =>
+        ["mcq", "listen_mcq", "fill_blank", "build_word", "match_pairs"].includes(s.type)
+      )
+    );
+    const picked = shuffleArray(interactiveSteps).slice(0, 5);
+    const reviewLesson = {
+      id: "quick-review",
+      unitNumber: "★",
+      title: "Quick 5-Card Review",
+      seeds: 15,
+      steps: picked,
+    };
+    launchSession(reviewLesson, true);
+  }
+
+  function launchSession(lesson, isReview) {
     session = {
       lesson,
+      isReview,
       stepIndex: 0,
+      hearts: MAX_HEARTS,
+      heartJustLost: false,
+      combo: 0,
+      bestCombo: 0,
+      mistakes: 0,
       checked: false,
       isCorrect: false,
       selectedOption: null,
@@ -945,11 +1053,34 @@
       matchState: null,
       storyRevealed: {},
       completed: false,
+      earnedSummary: null,
     };
 
     document.getElementById("lesson-overlay").hidden = false;
     document.body.style.overflow = "hidden";
     renderLessonStep();
+  }
+
+  function renderHeartsBar() {
+    const tray = document.getElementById("lesson-hearts");
+    if (!tray || !session) return;
+    tray.classList.toggle("is-hurt", Boolean(session.heartJustLost));
+    const heartSvg = (filled) =>
+      `<svg viewBox="0 0 24 24" class="heart-icon ${filled ? "" : "is-empty"}" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+    tray.innerHTML = Array.from({ length: MAX_HEARTS }, (_, i) => heartSvg(i < session.hearts)).join("");
+    tray.setAttribute("aria-label", `${session.hearts} of ${MAX_HEARTS} hearts left`);
+    session.heartJustLost = false;
+  }
+
+  function renderComboBadge() {
+    const badge = document.getElementById("lesson-combo-badge");
+    if (!badge || !session) return;
+    if (session.combo >= 2 && !session.completed) {
+      badge.hidden = false;
+      badge.textContent = session.combo >= 4 ? `${session.combo}x Streak!` : `${session.combo} in a row!`;
+    } else {
+      badge.hidden = true;
+    }
   }
 
   function exitLesson() {
@@ -995,13 +1126,50 @@
     const progressFill = document.getElementById("lesson-progress-fill");
     const progressTrack = document.getElementById("lesson-progress-track");
 
-    document.getElementById("lesson-unit-tag").textContent = `Chapter ${lesson.unitNumber} · ${lesson.title}`;
+    document.getElementById("lesson-unit-tag").textContent = session.isReview
+      ? "Daily Practice · Quick Review"
+      : `Chapter ${lesson.unitNumber} · ${lesson.title}`;
+    renderHeartsBar();
+    renderComboBadge();
+
+    if (session.hearts <= 0 && !completed) {
+      feedback.hidden = true;
+      body.innerHTML = `
+        <div class="step-card celebrate-card">
+          <img
+            src="./assets/art/mascot-hero.jpg"
+            alt="Fandogh the hedgehog waiting patiently beside a pomegranate and notebook"
+            class="celebrate-art watercolor-art"
+          />
+          <div class="step-kicker step-kicker-ruby">Take a gentle breath</div>
+          <h2 class="step-heading">Your hearts need a quick refill</h2>
+          <p class="step-lead" style="max-width:40ch;margin-inline:auto;">
+            Mistakes are how Persian script settles into memory. Refill your 5 hearts anytime for free and finish this card!
+          </p>
+        </div>
+      `;
+      actions.innerHTML = `
+        <button type="button" class="btn btn-soft" id="out-exit-btn">Back to Path</button>
+        <button type="button" class="btn btn-ruby" id="out-refill-btn">Refill 5 Hearts &amp; Continue</button>
+      `;
+      document.getElementById("out-exit-btn").onclick = exitLesson;
+      document.getElementById("out-refill-btn").onclick = () => {
+        session.hearts = MAX_HEARTS;
+        prepareStepState(lesson.steps[stepIndex]);
+        renderLessonStep();
+      };
+      return;
+    }
 
     if (completed) {
       document.getElementById("lesson-step-counter").textContent = "Complete!";
       progressFill.style.width = "100%";
       progressTrack.setAttribute("aria-valuenow", "100");
       feedback.hidden = true;
+      const summary = session.earnedSummary || { base: lesson.seeds, perfectBonus: 0, comboBonus: 0, total: lesson.seeds, stars: 3 };
+      const starRow = [1, 2, 3]
+        .map((n) => `<span class="${n <= summary.stars ? "" : "star-empty"}">★</span>`)
+        .join("");
 
       body.innerHTML = `
         <div class="step-card celebrate-card">
@@ -1010,15 +1178,26 @@
             alt="Minimalist watercolor hedgehog joyfully holding a golden star and pomegranate blossom"
             class="celebrate-art watercolor-art"
           />
+          <div class="lesson-stars" style="font-size:1.55rem;margin-bottom:0.4rem;" aria-label="${summary.stars} of 3 stars">${starRow}</div>
           <div class="step-kicker">Lesson Complete · <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa("آفَرین!"))}</span></div>
-          <h2 class="step-heading">Wonderful work on “${escapeHtml(lesson.title)}”</h2>
+          <h2 class="step-heading">${summary.perfectBonus > 0 ? "Flawless work!" : `Wonderful work on “${escapeHtml(lesson.title)}”`}</h2>
           <p class="step-lead" style="max-width:42ch;margin-inline:auto;">
-            Every letter and pattern you practice settles gently into memory. Take a breath, admire your progress, and continue whenever you're ready.
+            Every letter and pattern you practice settles gently into memory. Your daily streak is now <strong>${state.streak} ${state.streak === 1 ? "day" : "days"}</strong>!
           </p>
           <div class="celebrate-pills">
             <span class="celebrate-pill" style="color:var(--ruby-deep);background:var(--ruby-soft);border-color:var(--ruby-line);">
-              +${lesson.seeds} pomegranate seeds
+              +${summary.total} seeds earned
             </span>
+            ${
+              summary.perfectBonus > 0
+                ? `<span class="celebrate-pill" style="color:var(--ochre);background:var(--ochre-soft);border-color:var(--ochre-line);">Perfect bonus +${summary.perfectBonus}</span>`
+                : ""
+            }
+            ${
+              session.bestCombo >= 2
+                ? `<span class="celebrate-pill" style="color:var(--sky);background:var(--sky-soft);border-color:var(--sky-line);">Best streak: ${session.bestCombo}x</span>`
+                : ""
+            }
             <span class="celebrate-pill" style="color:var(--sage-deep);background:var(--sage-soft);border-color:var(--sage-line);">
               ${state.completedIds.length} of ${ALL_LESSONS.length} lessons complete
             </span>
@@ -1030,7 +1209,8 @@
         <button type="button" class="btn btn-soft" id="celebrate-replay-btn">Practice again</button>
         <button type="button" class="btn btn-primary" id="celebrate-done-btn">Back to Path</button>
       `;
-      document.getElementById("celebrate-replay-btn").onclick = () => startLesson(lesson.id);
+      document.getElementById("celebrate-replay-btn").onclick = () =>
+        session.isReview ? startQuickReview() : startLesson(lesson.id);
       document.getElementById("celebrate-done-btn").onclick = exitLesson;
       return;
     }
@@ -1062,6 +1242,10 @@
       });
     } else if (step.type === "mcq") {
       body.innerHTML = renderMcqStep(step);
+    } else if (step.type === "listen_mcq") {
+      body.innerHTML = renderListenMcqStep(step);
+    } else if (step.type === "fill_blank") {
+      body.innerHTML = renderFillBlankStep(step);
     } else if (step.type === "build_word") {
       body.innerHTML = renderBuildWordStep(step);
     } else if (step.type === "match_pairs") {
@@ -1196,6 +1380,104 @@
         <div class="step-kicker step-kicker-ruby">${escapeHtml(step.kicker)}</div>
         <h2 class="step-heading">${escapeHtml(step.prompt)}</h2>
         ${showcase}
+        <div class="options-grid">${optionsHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderListenMcqStep(step) {
+    const optionsHtml = step.options
+      .map((opt, idx) => {
+        const classes = ["option-btn"];
+        if (session.selectedOption === idx) classes.push("is-selected");
+        if (session.checked) {
+          if (opt.correct) classes.push("is-correct");
+          else if (session.selectedOption === idx) classes.push("is-wrong");
+        }
+        return `
+          <button
+            type="button"
+            class="${classes.join(" ")}"
+            data-mcq-option="${idx}"
+            ${session.checked ? "disabled" : ""}
+          >
+            <span class="option-key">${idx + 1}</span>
+            ${opt.fa ? `<span class="fa fa-large" lang="fa" dir="rtl">${escapeHtml(formatFa(opt.fa))}</span>` : ""}
+            ${opt.label ? `<span style="font-weight:600;">${escapeHtml(opt.label)}</span>` : ""}
+            ${opt.sub ? `<span class="option-sub">${escapeHtml(opt.sub)}</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="step-card">
+        <div class="step-kicker step-kicker-sky">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.prompt)}</h2>
+        <div class="listen-stage">
+          <div class="listen-btn-row">
+            <button type="button" class="listen-big-btn" data-speak="${escapeHtml(step.audioText)}" data-speak-rate="1">
+              ${speakerIconSvg()}
+              <span>Listen</span>
+            </button>
+            <button type="button" class="listen-slow-btn" data-speak="${escapeHtml(step.audioText)}" data-speak-rate="0.68" title="Play slowly">
+              <span>Slow (0.7×)</span>
+            </button>
+          </div>
+          <span style="font-size:0.82rem;color:var(--ink-muted);">Tap Listen as many times as you like</span>
+        </div>
+        <div class="options-grid">${optionsHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderFillBlankStep(step) {
+    const chosenOpt = session.selectedOption !== null ? step.options[session.selectedOption] : null;
+    const slotClasses = ["blank-slot"];
+    if (chosenOpt) slotClasses.push("is-filled");
+    if (session.checked) {
+      slotClasses.push(session.isCorrect ? "is-correct" : "is-wrong");
+    }
+
+    const optionsHtml = step.options
+      .map((opt, idx) => {
+        const classes = ["option-btn"];
+        if (session.selectedOption === idx) classes.push("is-selected");
+        if (session.checked) {
+          if (opt.correct) classes.push("is-correct");
+          else if (session.selectedOption === idx) classes.push("is-wrong");
+        }
+        return `
+          <button
+            type="button"
+            class="${classes.join(" ")}"
+            data-mcq-option="${idx}"
+            ${session.checked ? "disabled" : ""}
+          >
+            <span class="option-key">${idx + 1}</span>
+            ${opt.fa ? `<span class="fa fa-large" lang="fa" dir="rtl">${escapeHtml(formatFa(opt.fa))}</span>` : ""}
+            ${opt.sub ? `<span class="option-sub">${escapeHtml(opt.sub)}</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="step-card">
+        <div class="step-kicker step-kicker-ruby">${escapeHtml(step.kicker)}</div>
+        <h2 class="step-heading">${escapeHtml(step.prompt)}</h2>
+        <div class="blank-sentence-box" lang="fa" dir="rtl">
+          ${step.sentenceBefore ? `<span>${escapeHtml(formatFa(step.sentenceBefore))}</span>` : ""}
+          <span class="${slotClasses.join(" ")}">${chosenOpt ? escapeHtml(formatFa(chosenOpt.fa)) : "___"}</span>
+          ${step.sentenceAfter ? `<span>${escapeHtml(formatFa(step.sentenceAfter))}</span>` : ""}
+        </div>
+        ${
+          step.audioText && session.checked
+            ? `<div style="text-align:center;margin:-0.5rem 0 1rem;">
+                <button type="button" class="audio-btn" data-speak="${escapeHtml(step.audioText)}">${speakerIconSvg()}<span>Hear full sentence</span></button>
+              </div>`
+            : ""
+        }
         <div class="options-grid">${optionsHtml}</div>
       </div>
     `;
@@ -1421,7 +1703,8 @@
     }
 
     const canCheck =
-      (step.type === "mcq" && session.selectedOption !== null) ||
+      ((step.type === "mcq" || step.type === "listen_mcq" || step.type === "fill_blank") &&
+        session.selectedOption !== null) ||
       (step.type === "build_word" && session.builtIndices.length > 0);
 
     actions.innerHTML = `
@@ -1439,7 +1722,7 @@
   function checkCurrentStep() {
     if (!session) return;
     const step = session.lesson.steps[session.stepIndex];
-    if (step.type === "mcq") {
+    if (step.type === "mcq" || step.type === "listen_mcq" || step.type === "fill_blank") {
       const chosen = step.options[session.selectedOption];
       session.isCorrect = Boolean(chosen && chosen.correct);
       session.checked = true;
@@ -1452,6 +1735,17 @@
       session.isCorrect = normalizeFa(built) === normalizeFa(step.target);
       session.checked = true;
     }
+
+    if (session.isCorrect) {
+      session.combo += 1;
+      if (session.combo > session.bestCombo) session.bestCombo = session.combo;
+    } else {
+      session.combo = 0;
+      session.mistakes += 1;
+      session.hearts = Math.max(0, session.hearts - 1);
+      session.heartJustLost = true;
+    }
+
     playChime(session.isCorrect ? "good" : "bad");
     renderLessonStep();
   }
@@ -1470,14 +1764,25 @@
       prepareStepState(session.lesson.steps[session.stepIndex]);
       renderLessonStep();
     } else {
-      // Complete lesson!
-      const alreadyDone = state.completedIds.includes(session.lesson.id);
-      if (!alreadyDone) {
-        state.completedIds.push(session.lesson.id);
-        state.seeds += session.lesson.seeds;
-        saveState();
-        syncChrome();
+      // Complete lesson or quick review!
+      const alreadyDone = !session.isReview && state.completedIds.includes(session.lesson.id);
+      const base = alreadyDone ? 5 : session.lesson.seeds;
+      const perfectBonus = session.mistakes === 0 ? 10 : 0;
+      const comboBonus = session.bestCombo >= 3 ? 5 : 0;
+      const total = base + perfectBonus + comboBonus;
+      const stars = session.mistakes === 0 ? 3 : session.mistakes === 1 ? 2 : 1;
+
+      if (!session.isReview) {
+        if (!alreadyDone) state.completedIds.push(session.lesson.id);
+        const prevStars = state.lessonStars[session.lesson.id] || 0;
+        if (stars > prevStars) state.lessonStars[session.lesson.id] = stars;
       }
+
+      recordDailyPractice(total);
+      saveState();
+      syncChrome();
+
+      session.earnedSummary = { base, perfectBonus, comboBonus, total, stars };
       session.completed = true;
       playChime("celebrate");
       renderLessonStep();
@@ -1502,6 +1807,11 @@
         ms.matchedIds.push(ms.selectedLeft);
         ms.selectedLeft = null;
         ms.selectedRight = null;
+        const step = session.lesson.steps[session.stepIndex];
+        if (step && ms.matchedIds.length === step.pairs.length) {
+          session.combo += 1;
+          if (session.combo > session.bestCombo) session.bestCombo = session.combo;
+        }
         playChime("good");
       } else {
         ms.shakePair = { left: ms.selectedLeft, right: ms.selectedRight };
@@ -1548,7 +1858,13 @@
     const speakBtn = e.target.closest("[data-speak]");
     if (speakBtn) {
       e.stopPropagation();
-      speakPersian(speakBtn.dataset.speak, speakBtn);
+      const rate = Number(speakBtn.dataset.speakRate) || 1.0;
+      speakPersian(speakBtn.dataset.speak, speakBtn, rate);
+      return;
+    }
+
+    if (e.target.closest("#quick-review-btn")) {
+      startQuickReview();
       return;
     }
 
@@ -1648,15 +1964,19 @@
   });
 
   document.getElementById("reset-progress-btn").addEventListener("click", () => {
-    if (window.confirm("Reset your completed lessons and pomegranate seeds?")) {
+    if (window.confirm("Reset your completed lessons, stars, streak, and pomegranate seeds?")) {
       state.completedIds = [];
+      state.lessonStars = {};
       state.seeds = 0;
+      state.streak = 0;
+      state.lastPracticeDate = null;
+      state.todaySeeds = 0;
       saveState();
       renderMain();
     }
   });
 
-  // Keyboard shortcuts inside lessons (1-4 for MCQ, Enter for Check/Continue, Esc to close)
+  // Keyboard shortcuts inside lessons (1-4 for MCQ/Listen/Blank, Enter for Check/Continue, Esc to close)
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (!document.getElementById("letter-modal").hidden) {
@@ -1670,7 +1990,11 @@
     if (!session || session.completed) return;
     const step = session.lesson.steps[session.stepIndex];
 
-    if (step.type === "mcq" && !session.checked && ["1", "2", "3", "4"].includes(e.key)) {
+    if (
+      (step.type === "mcq" || step.type === "listen_mcq" || step.type === "fill_blank") &&
+      !session.checked &&
+      ["1", "2", "3", "4"].includes(e.key)
+    ) {
       const idx = Number(e.key) - 1;
       if (idx < step.options.length) {
         session.selectedOption = idx;

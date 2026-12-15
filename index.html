@@ -61,6 +61,13 @@
             <span class="fa vowel-pill-fa" lang="fa" dir="rtl">اَ اِ اُ</span>
             <span class="vowel-pill-label">Vowels: On</span>
           </button>
+          <div class="stat-badge stat-badge-streak" title="Daily study streak">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <path d="M12.7 2.2c.3 2.5-1.1 4.4-2.5 5.9-1.5 1.6-3.2 3.3-3.2 6.2 0 3.3 2.5 5.7 5.6 5.7 3.5 0 6.1-2.7 6.1-6.5 0-3.4-2-6.1-4.1-8.4-.7-.8-1.4-1.8-1.9-2.9zm-.4 15.6c-1.5 0-2.6-1-2.6-2.5 0-1.3.8-2.3 1.8-3.2.5-.5 1.1-1.1 1.4-1.8.8 1.2 1.8 2.6 1.8 4.4 0 1.8-1 3.1-2.4 3.1z"/>
+            </svg>
+            <span id="stat-streak">0</span>
+            <span class="stat-unit">day</span>
+          </div>
           <div class="stat-badge" title="Pomegranate seeds earned">
             <span class="stat-dot stat-dot-ruby" aria-hidden="true"></span>
             <span id="stat-seeds">0</span>
@@ -68,7 +75,7 @@
           </div>
           <div class="stat-badge" title="Lessons completed">
             <span class="stat-dot stat-dot-sage" aria-hidden="true"></span>
-            <span id="stat-done">0/12</span>
+            <span id="stat-done">0/19</span>
           </div>
         </div>
       </div>
@@ -104,12 +111,15 @@
           <div class="lesson-progress-wrap">
             <div class="lesson-meta-row">
               <span id="lesson-unit-tag" class="lesson-unit-tag"></span>
+              <span id="lesson-combo-badge" class="combo-pill" hidden></span>
               <span id="lesson-step-counter" class="lesson-step-counter"></span>
             </div>
             <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="lesson-progress-track">
               <div class="progress-fill" id="lesson-progress-fill"></div>
             </div>
           </div>
+
+          <div class="hearts-tray" id="lesson-hearts" aria-label="Lesson hearts"></div>
 
           <button
             type="button"

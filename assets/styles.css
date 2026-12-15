@@ -366,6 +366,255 @@ img {
   background: var(--sage);
 }
 
+.stat-badge-streak {
+  color: var(--ochre);
+  background: var(--ochre-soft);
+  border-color: var(--ochre-line);
+}
+
+/* Daily goal bar inside hero */
+.daily-goal-box {
+  margin-top: 1.25rem;
+  padding: 0.85rem 1.05rem;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  max-width: 460px;
+}
+
+.daily-goal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-bottom: 0.42rem;
+}
+
+.daily-goal-head strong {
+  color: var(--ink);
+}
+
+.daily-goal-done {
+  color: var(--sage-deep);
+}
+
+.unit-progress-bar {
+  margin-top: 0.7rem;
+  height: 6px;
+  max-width: 280px;
+  background: var(--paper-soft);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.unit-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--sage), #7ea283);
+  border-radius: var(--radius-pill);
+  transition: width 0.3s ease;
+}
+
+.lesson-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ochre);
+  font-size: 0.88rem;
+  letter-spacing: 1px;
+}
+
+.lesson-stars .star-empty {
+  color: var(--line-strong);
+}
+
+/* Hearts & Combo in Lesson Topbar */
+.hearts-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0.28rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+}
+
+.heart-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--ruby);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.heart-icon.is-empty {
+  color: var(--line-strong);
+  opacity: 0.55;
+}
+
+.hearts-tray.is-hurt {
+  animation: gentleShake 0.3s ease;
+  border-color: var(--ruby-line);
+  background: var(--ruby-soft);
+}
+
+.combo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.08rem 0.52rem;
+  border-radius: var(--radius-pill);
+  background: var(--ochre-soft);
+  border: 1px solid var(--ochre-line);
+  color: var(--ochre);
+  font-size: 0.72rem;
+  font-weight: 700;
+  animation: popIn 0.22s ease;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Listening Drill Controls (Normal + Slow Turtle Speed) */
+.listen-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 1.5rem 1.2rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  margin-bottom: 1.25rem;
+  text-align: center;
+}
+
+.listen-btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.listen-big-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.82rem 1.65rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--sky-line);
+  background: var(--sky-soft);
+  color: var(--sky);
+  font-size: 0.98rem;
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--sky-line);
+  transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.listen-big-btn:hover {
+  background: #dde8f0;
+}
+
+.listen-big-btn:active {
+  transform: translateY(1px);
+}
+
+.listen-big-btn.is-playing {
+  background: var(--sky);
+  border-color: var(--sky);
+  color: #fffdfa;
+}
+
+.listen-slow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.65rem 1.1rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--ochre-line);
+  background: var(--ochre-soft);
+  color: var(--ochre);
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.listen-slow-btn:hover {
+  background: #f5e5c4;
+}
+
+.listen-slow-btn.is-playing {
+  background: var(--ochre);
+  border-color: var(--ochre);
+  color: #fffdfa;
+}
+
+/* Fill-in-the-blank Interactive Sentence Slot */
+.blank-sentence-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 1.3rem 1.25rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  margin-bottom: 1.25rem;
+  direction: rtl;
+  font-family: var(--font-persian);
+  font-size: clamp(1.65rem, 3.8vw, 2.2rem);
+  line-height: 1.9;
+  color: var(--ink);
+}
+
+.blank-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 48px;
+  padding: 0.05rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 2px dashed var(--line-strong);
+  background: var(--paper-card);
+  color: var(--ink-muted);
+  transition: all 0.16s ease;
+}
+
+.blank-slot.is-filled {
+  border-style: solid;
+  border-color: var(--sky);
+  background: var(--sky-soft);
+  color: var(--ink);
+}
+
+.blank-slot.is-correct {
+  border-style: solid;
+  border-color: var(--sage);
+  background: var(--sage-soft);
+  color: var(--sage-deep);
+}
+
+.blank-slot.is-wrong {
+  border-style: solid;
+  border-color: var(--ruby);
+  background: var(--ruby-soft);
+  color: var(--ruby-deep);
+}
+
 /* ==========================================================================
    Main Container
    ========================================================================== */
@@ -2039,6 +2288,23 @@ button.form-cell.is-active .form-cell-label {
 
   .hero-actions {
     justify-content: center;
+  }
+
+  .daily-goal-box {
+    margin-inline: auto;
+  }
+
+  .unit-progress-bar {
+    margin-inline: auto;
+  }
+
+  .hearts-tray {
+    padding: 0.22rem 0.42rem;
+  }
+
+  .heart-icon {
+    width: 13px;
+    height: 13px;
   }
 
   .roadmap-strip {
