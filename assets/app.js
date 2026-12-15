@@ -117,23 +117,101 @@
     }
   }
 
-  // Persian TTS using browser Web Speech API (with safe fallback)
-  function speakPersian(text) {
-    const clean = stripHarakat(text);
-    if (!clean) return;
-    if ("speechSynthesis" in window) {
+  function normalizeAudioKey(text) {
+    return stripHarakat(String(text || ""))
+      .replace(/ي/g, "ی")
+      .replace(/ك/g, "ک")
+      .replace(/[.!؟،,\u200c]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  // Native Persian audio playback: uses bundled MP3 clips (fa-IR-DilaraNeural)
+  // so pronunciation works reliably on every browser/OS, with Web Speech fallback.
+  let activeAudioEl = null;
+  let activeAudioBtn = null;
+
+  function clearAudioHighlight() {
+    if (activeAudioBtn) {
+      activeAudioBtn.classList.remove("is-playing");
+      activeAudioBtn = null;
+    }
+  }
+
+  function speakPersian(text, btnEl = null) {
+    const key = normalizeAudioKey(text);
+    if (!key) return;
+
+    // Stop any currently playing clip
+    if (activeAudioEl) {
       try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(clean);
-        utter.lang = "fa-IR";
-        utter.rate = 0.84;
-        const voices = window.speechSynthesis.getVoices();
-        const faVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("fa"));
-        if (faVoice) utter.voice = faVoice;
-        window.speechSynthesis.speak(utter);
+        activeAudioEl.pause();
+        activeAudioEl.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      activeAudioEl = null;
+    }
+    clearAudioHighlight();
+
+    const manifest = window.ANAR_AUDIO || {};
+    const clipUrl = manifest[key];
+
+    if (clipUrl) {
+      try {
+        const audio = new Audio(clipUrl);
+        activeAudioEl = audio;
+        if (btnEl) {
+          activeAudioBtn = btnEl;
+          btnEl.classList.add("is-playing");
+        }
+        const finish = () => {
+          if (activeAudioEl === audio) activeAudioEl = null;
+          if (btnEl) btnEl.classList.remove("is-playing");
+        };
+        audio.addEventListener("ended", finish);
+        audio.addEventListener("error", () => {
+          finish();
+          speakWithWebSpeechFallback(key);
+        });
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            finish();
+            speakWithWebSpeechFallback(key);
+          });
+        }
         return;
       } catch {
-        // Fallback chime below
+        // Fall through to Web Speech fallback
+      }
+    }
+
+    speakWithWebSpeechFallback(key, btnEl);
+  }
+
+  function speakWithWebSpeechFallback(cleanText, btnEl = null) {
+    if ("speechSynthesis" in window) {
+      try {
+        const voices = window.speechSynthesis.getVoices();
+        const faVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("fa"));
+        if (faVoice) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          utter.lang = "fa-IR";
+          utter.voice = faVoice;
+          utter.rate = 0.85;
+          if (btnEl) {
+            activeAudioBtn = btnEl;
+            btnEl.classList.add("is-playing");
+            utter.onend = clearAudioHighlight;
+            utter.onerror = clearAudioHighlight;
+          }
+          window.speechSynthesis.speak(utter);
+          return;
+        }
+      } catch {
+        // ignore
       }
     }
     playChime("good");
@@ -1372,7 +1450,7 @@
   document.addEventListener("click", (e) => {
     const speakBtn = e.target.closest("[data-speak]");
     if (speakBtn) {
-      speakPersian(speakBtn.dataset.speak);
+      speakPersian(speakBtn.dataset.speak, speakBtn);
       return;
     }
 

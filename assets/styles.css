@@ -480,6 +480,12 @@ img {
   transform: scale(0.98);
 }
 
+.audio-btn.is-playing {
+  background: var(--sky);
+  border-color: var(--sky);
+  color: #fffdfa;
+}
+
 .link-btn {
   background: none;
   border: none;
