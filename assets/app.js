@@ -659,10 +659,79 @@
 
   // =========================================================================
   // Tracing Pad (HTML5 Canvas with Iranian 1st-Grade Lined Paper Guide)
+  // Supports all 4 positional shapes: Isolated, Initial, Medial, Final
   // =========================================================================
 
-  function initTracingCanvas(canvas, glyph) {
-    if (!canvas) return;
+  const TRACE_SHAPES = [
+    { key: "isolated", label: "Isolated" },
+    { key: "initial", label: "Initial" },
+    { key: "medial", label: "Medial" },
+    { key: "final", label: "Final" },
+  ];
+
+  function getTraceGlyphForShape(letter, shapeKey) {
+    if (letter.id === "alef") {
+      if (shapeKey === "isolated") return "آ";
+      if (shapeKey === "initial") return "ا";
+    }
+    return (letter.forms && letter.forms[shapeKey]) || letter.letter;
+  }
+
+  function renderFormsStripHtml(letter, activeShape, scopeAttr) {
+    return `
+      <div class="forms-strip" aria-label="Four positional forms of ${escapeHtml(letter.name)}">
+        ${TRACE_SHAPES.map((s) => {
+          const glyph = letter.forms[s.key];
+          return `
+            <button
+              type="button"
+              class="form-cell ${s.key === activeShape ? "is-active" : ""}"
+              data-trace-scope="${scopeAttr}"
+              data-trace-shape="${s.key}"
+              aria-pressed="${s.key === activeShape}"
+              title="Trace ${s.label.toLowerCase()} form"
+            >
+              <span class="form-cell-label">${s.label}</span>
+              <span class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(glyph)}</span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderTraceSectionHtml(letter, activeShape, scopeAttr, canvasId, clearId) {
+    return `
+      <div class="trace-section">
+        <div class="trace-header">
+          <div class="trace-shape-pills" role="group" aria-label="Choose letter shape to trace">
+            ${TRACE_SHAPES.map((s) => {
+              const glyph = getTraceGlyphForShape(letter, s.key);
+              return `
+                <button
+                  type="button"
+                  class="trace-shape-btn ${s.key === activeShape ? "is-active" : ""}"
+                  data-trace-scope="${scopeAttr}"
+                  data-trace-shape="${s.key}"
+                  aria-pressed="${s.key === activeShape}"
+                >
+                  <span>${s.label}</span>
+                  <span class="fa" lang="fa" dir="rtl">${escapeHtml(glyph)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" id="${clearId}">Clear</button>
+        </div>
+        <div class="trace-canvas-wrap">
+          <canvas id="${canvasId}" class="trace-canvas"></canvas>
+        </div>
+      </div>
+    `;
+  }
+
+  function initTracingCanvas(canvas, initialGlyph) {
+    if (!canvas) return null;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
     const width = Math.max(rect.width, 280);
@@ -672,6 +741,8 @@
     canvas.height = height * dpr;
     const ctx = canvas.getContext("2d");
     ctx.scale(dpr, dpr);
+
+    let currentGlyph = initialGlyph;
 
     function drawGuide() {
       ctx.clearRect(0, 0, width, height);
@@ -695,12 +766,13 @@
       ctx.lineTo(width - 16, height * 0.68);
       ctx.stroke();
 
-      // Ghosted Persian letter to trace
-      ctx.fillStyle = "rgba(118, 106, 96, 0.16)";
+      // Ghosted Persian letter shape to trace
+      ctx.fillStyle = "rgba(118, 106, 96, 0.17)";
       ctx.font = `400 84px "Parastoo", "Noto Naskh Arabic", serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      ctx.fillText(glyph, width / 2, height * 0.68);
+      ctx.direction = "rtl";
+      ctx.fillText(currentGlyph, width / 2, height * 0.68);
       ctx.restore();
     }
 
@@ -747,17 +819,40 @@
     canvas.onpointerup = endDraw;
     canvas.onpointercancel = endDraw;
 
-    return { clear: drawGuide };
+    return {
+      clear: drawGuide,
+      setGlyph(nextGlyph) {
+        currentGlyph = nextGlyph;
+        drawGuide();
+      },
+    };
+  }
+
+  function wireTraceShapeControls(container, scopeAttr, letter, pad) {
+    if (!container || !pad) return;
+    const buttons = container.querySelectorAll(`[data-trace-scope="${scopeAttr}"]`);
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const shapeKey = btn.dataset.traceShape;
+        buttons.forEach((b) => {
+          const active = b.dataset.traceShape === shapeKey;
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-pressed", String(active));
+        });
+        pad.setGlyph(getTraceGlyphForShape(letter, shapeKey));
+      });
+    });
   }
 
   // =========================================================================
-  // Letter Study Modal (from Alphabet Notebook)
+  // Letter Study Modal (from Alphabet Notebook & Same Sounds)
   // =========================================================================
 
   function openLetterModal(letterId) {
     const l = getLetterById(letterId);
     const modal = document.getElementById("letter-modal");
     const content = document.getElementById("letter-modal-content");
+    const initialShape = "isolated";
 
     content.innerHTML = `
       <div class="step-kicker">Letter #${l.order} of 32</div>
@@ -781,45 +876,24 @@
         </div>
       </div>
 
-      <div class="forms-strip" aria-label="Four positional forms">
-        <div class="form-cell">
-          <div class="form-cell-label">Isolated</div>
-          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.isolated)}</div>
-        </div>
-        <div class="form-cell">
-          <div class="form-cell-label">Initial</div>
-          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.initial)}</div>
-        </div>
-        <div class="form-cell">
-          <div class="form-cell-label">Medial</div>
-          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.medial)}</div>
-        </div>
-        <div class="form-cell">
-          <div class="form-cell-label">Final</div>
-          <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.final)}</div>
-        </div>
-      </div>
+      ${renderFormsStripHtml(l, initialShape, "modal")}
 
       <div class="mnemonic-box">
         <strong>Memory hint:</strong> ${escapeHtml(l.mnemonic)}
       </div>
 
-      <div class="trace-section">
-        <div class="trace-header">
-          <span>Practice tracing on the 1st-grade baseline</span>
-          <button type="button" class="btn btn-soft btn-sm" id="modal-trace-clear">Clear</button>
-        </div>
-        <div class="trace-canvas-wrap">
-          <canvas id="modal-trace-canvas" class="trace-canvas"></canvas>
-        </div>
-      </div>
+      ${renderTraceSectionHtml(l, initialShape, "modal", "modal-trace-canvas", "modal-trace-clear")}
     `;
 
     modal.hidden = false;
     requestAnimationFrame(() => {
-      const pad = initTracingCanvas(document.getElementById("modal-trace-canvas"), l.letter);
+      const pad = initTracingCanvas(
+        document.getElementById("modal-trace-canvas"),
+        getTraceGlyphForShape(l, initialShape)
+      );
       const clearBtn = document.getElementById("modal-trace-clear");
       if (clearBtn && pad) clearBtn.onclick = pad.clear;
+      wireTraceShapeControls(content, "modal", l, pad);
     });
   }
 
@@ -959,11 +1033,16 @@
     if (step.type === "teach_rule") {
       body.innerHTML = renderTeachRuleStep(step);
     } else if (step.type === "teach_letter") {
+      const letterObj = getLetterById(step.letterId);
       body.innerHTML = renderTeachLetterStep(step);
       requestAnimationFrame(() => {
-        const pad = initTracingCanvas(document.getElementById("step-trace-canvas"), step.traceGlyph || getLetterById(step.letterId).letter);
+        const pad = initTracingCanvas(
+          document.getElementById("step-trace-canvas"),
+          getTraceGlyphForShape(letterObj, "isolated")
+        );
         const clearBtn = document.getElementById("step-trace-clear");
         if (clearBtn && pad) clearBtn.onclick = pad.clear;
+        wireTraceShapeControls(body, "lesson", letterObj, pad);
       });
     } else if (step.type === "mcq") {
       body.innerHTML = renderMcqStep(step);
@@ -1023,6 +1102,7 @@
 
   function renderTeachLetterStep(step) {
     const l = getLetterById(step.letterId);
+    const initialShape = "isolated";
     return `
       <div class="step-card">
         <div class="step-kicker">${escapeHtml(step.kicker)}</div>
@@ -1036,7 +1116,6 @@
           <div class="letter-hero-info">
             <div>
               <span class="sound-callout">${escapeHtml(l.sound)}</span>
-              <span class="connector-note">${l.connectsLeft ? "Connects both sides" : "Right-only connector"}</span>
             </div>
             <div style="margin-top:0.55rem;">
               <button type="button" class="audio-btn" data-speak="${escapeHtml(l.example.fa)}">
@@ -1047,39 +1126,14 @@
           </div>
         </div>
 
-        <div class="forms-strip" aria-label="Positional forms of ${escapeHtml(l.name)}">
-          <div class="form-cell">
-            <div class="form-cell-label">Isolated</div>
-            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.isolated)}</div>
-          </div>
-          <div class="form-cell">
-            <div class="form-cell-label">Initial</div>
-            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.initial)}</div>
-          </div>
-          <div class="form-cell">
-            <div class="form-cell-label">Medial</div>
-            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.medial)}</div>
-          </div>
-          <div class="form-cell">
-            <div class="form-cell-label">Final</div>
-            <div class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.forms.final)}</div>
-          </div>
-        </div>
+        ${renderFormsStripHtml(l, initialShape, "lesson")}
 
         <div class="mnemonic-box">
           <strong>Remember it:</strong> ${escapeHtml(l.mnemonic)}
           ${step.extraTip ? `<div style="margin-top:0.35rem;">${escapeHtml(step.extraTip)}</div>` : ""}
         </div>
 
-        <div class="trace-section">
-          <div class="trace-header">
-            <span>Optional: trace <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(step.traceGlyph || l.letter)}</span> on the schoolbook line</span>
-            <button type="button" class="btn btn-soft btn-sm" id="step-trace-clear">Clear</button>
-          </div>
-          <div class="trace-canvas-wrap">
-            <canvas id="step-trace-canvas" class="trace-canvas"></canvas>
-          </div>
-        </div>
+        ${renderTraceSectionHtml(l, initialShape, "lesson", "step-trace-canvas", "step-trace-clear")}
       </div>
     `;
   }
