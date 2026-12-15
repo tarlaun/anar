@@ -1475,6 +1475,59 @@ button.form-cell.is-active .form-cell-label {
   line-height: 1.4;
 }
 
+.form-cell-example-wrap {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--line);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.form-cell-ex-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.form-cell-ex-fa {
+  font-size: 1.15rem;
+  color: var(--ruby-deep);
+  line-height: 1.45;
+}
+
+.form-cell-ex-en {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
+.mini-speak-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--sky-line);
+  background: var(--sky-soft);
+  color: var(--sky);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.mini-speak-btn:hover {
+  background: #dde8f0;
+}
+
+.mini-speak-btn.is-playing {
+  background: var(--sky);
+  border-color: var(--sky);
+  color: #fffdfa;
+}
+
 /* Inline Tracing Pad */
 .trace-section {
   margin-top: 1.1rem;

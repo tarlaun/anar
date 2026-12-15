@@ -682,6 +682,20 @@
       <div class="forms-strip" aria-label="Four positional forms of ${escapeHtml(letter.name)}">
         ${TRACE_SHAPES.map((s) => {
           const glyph = letter.forms[s.key];
+          const fex = letter.formExamples && letter.formExamples[s.key];
+          const exHtml = fex
+            ? `
+              <div class="form-cell-example-wrap">
+                <span class="form-cell-ex-row">
+                  <span class="mini-speak-btn" role="button" tabindex="0" data-speak="${escapeHtml(fex.fa)}" aria-label="Hear ${escapeHtml(fex.translit)}" title="Hear ${escapeHtml(fex.translit)}">
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                  </span>
+                  <span class="form-cell-ex-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa(fex.fa))}</span>
+                </span>
+                <span class="form-cell-ex-en">${escapeHtml(fex.translit)} · ${escapeHtml(fex.en)}</span>
+              </div>
+            `
+            : "";
           return `
             <button
               type="button"
@@ -693,6 +707,7 @@
             >
               <span class="form-cell-label">${s.label}</span>
               <span class="form-cell-glyph fa" lang="fa" dir="rtl">${escapeHtml(glyph)}</span>
+              ${exHtml}
             </button>
           `;
         }).join("")}
@@ -832,7 +847,8 @@
     if (!container || !pad) return;
     const buttons = container.querySelectorAll(`[data-trace-scope="${scopeAttr}"]`);
     buttons.forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (e) => {
+        if (e.target.closest("[data-speak]")) return;
         const shapeKey = btn.dataset.traceShape;
         buttons.forEach((b) => {
           const active = b.dataset.traceShape === shapeKey;
@@ -1531,6 +1547,7 @@
   document.addEventListener("click", (e) => {
     const speakBtn = e.target.closest("[data-speak]");
     if (speakBtn) {
+      e.stopPropagation();
       speakPersian(speakBtn.dataset.speak, speakBtn);
       return;
     }
