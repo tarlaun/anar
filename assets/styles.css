@@ -199,6 +199,9 @@ img {
 /* Blend watercolor cream illustrations seamlessly onto warm paper */
 .watercolor-art {
   mix-blend-mode: multiply;
+  filter: brightness(1.045) contrast(1.05);
+  -webkit-mask-image: radial-gradient(ellipse 74% 74% at 50% 50%, #000 60%, transparent 96%);
+  mask-image: radial-gradient(ellipse 74% 74% at 50% 50%, #000 60%, transparent 96%);
   user-select: none;
   pointer-events: none;
 }
@@ -1038,6 +1041,7 @@ img {
 }
 
 .formula-box {
+  direction: ltr;
   background: var(--paper-card);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);

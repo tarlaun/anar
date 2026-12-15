@@ -176,7 +176,13 @@
     const lToggle = document.getElementById("lesson-vowel-toggle");
     if (lToggle) {
       lToggle.setAttribute("aria-pressed", String(state.showVowels));
+      const span = lToggle.querySelector(".fa");
+      if (span) span.textContent = formatFa("حَرَکات");
     }
+
+    document.querySelectorAll(".brand-fa").forEach((el) => {
+      el.textContent = formatFa("اَنار");
+    });
 
     const unlockBox = document.getElementById("unlock-all-toggle");
     if (unlockBox) unlockBox.checked = state.unlockAll;
@@ -398,7 +404,7 @@
   function renderGrammarView() {
     return `
       <div class="section-intro">
-        <h1>Clear Grammar Guide <span class="fa-inline" style="color:var(--ruby);" lang="fa" dir="rtl">${escapeHtml(formatFa("نُکته‌هایِ دَستور"))}</span></h1>
+        <h1>Clear Grammar Guide <span class="fa-inline" style="color:var(--ruby);" lang="fa" dir="rtl">${escapeHtml(formatFa("نُکته‌\u200Cهایِ دَستور"))}</span></h1>
         <p>
           Persian grammar is famously regular — no grammatical gender (no he/she distinction!), no irregular noun plurals required at the beginner level, and one clean set of verb endings. Here are the four pillars covered in Units 1–4.
         </p>
@@ -408,7 +414,7 @@
         <article class="grammar-card">
           <div class="grammar-card-head">
             <h2>1. How Persian Letters Connect</h2>
-            <span class="grammar-card-fa fa" lang="fa" dir="rtl">اِتّصالِ حُروف</span>
+            <span class="grammar-card-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("اِتّصالِ حُروف"))}</span>
           </div>
           <p>
             Persian is written from <strong>right to left</strong> in connected script. Twenty-five letters hold hands on both sides. Only <strong>seven letters</strong> refuse to connect on their left:
@@ -483,17 +489,17 @@
               <tr>
                 <td class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa("سیبِ سُرخ"))}</td>
                 <td><em>sib-e sorkh</em></td>
-                <td>apple-<em>e</em> red → <strong>red apple</strong></td>
+                <td>apple-<em>e</em> + red → <strong>red apple</strong></td>
               </tr>
               <tr>
                 <td class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa("کِتابِ مَن"))}</td>
                 <td><em>ketâb-e man</em></td>
-                <td>book-<em>e</em> I → <strong>my book</strong></td>
+                <td>book-<em>e</em> + I → <strong>my book</strong></td>
               </tr>
               <tr>
-                <td class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa("خانه‌یِ بابا"))}</td>
+                <td class="fa fa-medium" lang="fa" dir="rtl">${escapeHtml(formatFa("خانه‌\u200Cیِ بابا"))}</td>
                 <td><em>khâne-ye bâbâ</em></td>
-                <td>house-<em>ye</em> dad → <strong>dad's house</strong></td>
+                <td>house-<em>ye</em> + dad → <strong>dad's house</strong></td>
               </tr>
             </tbody>
           </table>
@@ -502,7 +508,7 @@
         <article class="grammar-card">
           <div class="grammar-card-head">
             <h2>4. Personal Pronouns &amp; Verb Endings</h2>
-            <span class="grammar-card-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("ضَمیرها و شِناسه‌ها"))}</span>
+            <span class="grammar-card-fa fa" lang="fa" dir="rtl">${escapeHtml(formatFa("ضَمیرها و شِناسه‌\u200Cها"))}</span>
           </div>
           <p>
             Persian verbs match the subject using a single consistent set of endings. Notice also that <strong>او (u)</strong> means both <em>he</em> and <em>she</em>!
