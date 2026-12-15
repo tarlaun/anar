@@ -947,26 +947,149 @@ img {
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 0.68rem;
+  justify-content: flex-start;
+  font-size: 0.7rem;
   font-weight: 700;
   color: var(--ink-muted);
 }
 
-.alpha-tag {
-  padding: 0.1rem 0.42rem;
+/* ==========================================================================
+   Same-Sound Letters Tab (حُروفِ هَم‌آوا) — One sound per row, color-coded
+   ========================================================================== */
+
+.homophone-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.homophone-row {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  background: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.homophone-sound-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding-right: 0.85rem;
+  border-right: 1px solid var(--line);
+}
+
+.homophone-sound-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 0.22rem 0.78rem;
   border-radius: var(--radius-pill);
-  font-size: 0.66rem;
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.2;
+  background: var(--row-bg);
+  border: 1.5px solid var(--row-border);
+  color: var(--row-accent);
 }
 
-.alpha-tag-stubborn {
-  background: var(--ruby-soft);
-  color: var(--ruby-deep);
+.homophone-sound-desc {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 0.15rem;
 }
 
-.alpha-tag-persian {
-  background: var(--ochre-soft);
-  color: var(--ochre);
+.homophone-sound-count {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.homophone-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  direction: rtl;
+  align-items: stretch;
+}
+
+.homophone-card {
+  direction: ltr;
+  flex: 1 1 132px;
+  max-width: 185px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  padding: 0.85rem 0.75rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--row-bg);
+  border: 1.5px solid var(--row-border);
+  text-align: center;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.homophone-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+  filter: brightness(0.98);
+}
+
+.homophone-card-glyph {
+  font-size: 2.65rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.homophone-card-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--row-accent);
+}
+
+.homophone-card-ex {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+/* Soft Beatrix Potter botanical row palettes */
+.tone-rose {
+  --row-bg: #faede9;
+  --row-border: #e3bbb3;
+  --row-accent: #9b3b35;
+}
+
+.tone-sage {
+  --row-bg: #ecf3ed;
+  --row-border: #bed4c1;
+  --row-accent: #3d5d44;
+}
+
+.tone-ochre {
+  --row-bg: #fcf3e1;
+  --row-border: #e5cba0;
+  --row-accent: #96631e;
+}
+
+.tone-sky {
+  --row-bg: #ecf2f7;
+  --row-border: #bccfe0;
+  --row-accent: #3b5f7a;
+}
+
+.tone-lavender {
+  --row-bg: #f3eef7;
+  --row-border: #d1c2de;
+  --row-accent: #654b7c;
 }
 
 .alpha-tile-glyph {
@@ -1821,6 +1944,26 @@ img {
 
   .unit-title-row {
     justify-content: center;
+  }
+
+  .homophone-row {
+    grid-template-columns: 1fr;
+    padding: 1.05rem;
+  }
+
+  .homophone-sound-head {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding-right: 0;
+    padding-bottom: 0.7rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .homophone-card {
+    max-width: none;
   }
 
   .step-card {

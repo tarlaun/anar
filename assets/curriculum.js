@@ -1466,9 +1466,49 @@ window.ANAR_DATA = (() => {
     },
   ];
 
+  // Letters that share the exact same pronunciation in modern Persian (حروفِ هم‌آوا)
+  const SAME_SOUND_GROUPS = [
+    {
+      id: "sound-z",
+      sound: "z",
+      hint: "as in zoo",
+      tone: "tone-rose",
+      letterIds: ["ze", "zal", "zad", "za"],
+    },
+    {
+      id: "sound-s",
+      sound: "s",
+      hint: "as in sun",
+      tone: "tone-sage",
+      letterIds: ["sin", "se", "sad"],
+    },
+    {
+      id: "sound-t",
+      sound: "t",
+      hint: "as in tea",
+      tone: "tone-ochre",
+      letterIds: ["te", "ta"],
+    },
+    {
+      id: "sound-h",
+      sound: "h",
+      hint: "as in hat",
+      tone: "tone-sky",
+      letterIds: ["he", "he_jimi"],
+    },
+    {
+      id: "sound-gh",
+      sound: "gh / q",
+      hint: "soft French r",
+      tone: "tone-lavender",
+      letterIds: ["gheyn", "ghaf"],
+    },
+  ];
+
   return {
     VOWELS,
     ALPHABET,
+    SAME_SOUND_GROUPS,
     UNITS,
   };
 })();

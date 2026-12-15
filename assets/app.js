@@ -5,7 +5,7 @@
    ========================================================================== */
 
 (() => {
-  const { VOWELS, ALPHABET, UNITS } = window.ANAR_DATA;
+  const { VOWELS, ALPHABET, SAME_SOUND_GROUPS, UNITS } = window.ANAR_DATA;
   const STORAGE_KEY = "anar-persian-state-v1";
 
   const ALL_LESSONS = UNITS.flatMap((u) =>
@@ -41,7 +41,6 @@
 
   let state = loadState();
   let activeView = "path";
-  let alphabetFilter = "all";
 
   // Active lesson runtime state
   let session = null;
@@ -408,13 +407,6 @@
   // =========================================================================
 
   function renderAlphabetView() {
-    const filtered = ALPHABET.filter((l) => {
-      if (alphabetFilter === "stubborn") return !l.connectsLeft;
-      if (alphabetFilter === "connectors") return l.connectsLeft;
-      if (alphabetFilter === "persian") return l.uniquelyPersian;
-      return true;
-    });
-
     const vowelsHtml = VOWELS.map(
       (v) => `
       <div class="vowel-card">
@@ -428,32 +420,24 @@
     `
     ).join("");
 
-    const lettersHtml = filtered
-      .map((l) => {
-        const tagHtml = l.uniquelyPersian
-          ? `<span class="alpha-tag alpha-tag-persian">Persian</span>`
-          : !l.connectsLeft
-            ? `<span class="alpha-tag alpha-tag-stubborn">Right-only</span>`
-            : `<span></span>`;
-        return `
+    const lettersHtml = ALPHABET.map(
+      (l) => `
         <button type="button" class="alpha-tile" data-open-letter="${escapeHtml(l.id)}">
           <div class="alpha-tile-top">
             <span>#${l.order}</span>
-            ${tagHtml}
           </div>
           <div class="alpha-tile-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.display)}</div>
           <div class="alpha-tile-name">${escapeHtml(l.name)}</div>
           <div class="alpha-tile-sound">${escapeHtml(l.sound.split("(")[0].trim())}</div>
         </button>
-      `;
-      })
-      .join("");
+      `
+    ).join("");
 
     return `
       <div class="section-intro">
         <h1>Alphabet Notebook <span class="fa-inline" style="color:var(--ruby);" lang="fa" dir="rtl">${escapeHtml(formatFa("دَفتَرِ اَلِفبا"))}</span></h1>
         <p>
-          All 32 letters of the Persian alphabet set in Iranian textbook Naskh script. Tap any letter to inspect its four positional forms, listen to its example word, and practice tracing it on lined paper.
+          All 32 letters of the Persian alphabet set in Iranian textbook Naskh script. Tap any letter to see its four positional forms, hear its example word, and practice tracing it on lined paper.
         </p>
       </div>
 
@@ -462,16 +446,57 @@
       </h2>
       <div class="vowels-banner">${vowelsHtml}</div>
 
-      <div class="filter-bar" role="group" aria-label="Filter letters">
-        <button type="button" class="filter-chip ${alphabetFilter === "all" ? "is-active" : ""}" data-alpha-filter="all">All 32 letters</button>
-        <button type="button" class="filter-chip ${alphabetFilter === "connectors" ? "is-active" : ""}" data-alpha-filter="connectors">Connectors (25)</button>
-        <button type="button" class="filter-chip ${alphabetFilter === "stubborn" ? "is-active" : ""}" data-alpha-filter="stubborn">Right-only / Non-connectors (7)</button>
-        <button type="button" class="filter-chip ${alphabetFilter === "persian" ? "is-active" : ""}" data-alpha-filter="persian">Uniquely Persian (4: پ چ ژ گ)</button>
-      </div>
-
+      <h2 style="font-family:var(--font-serif);font-size:1.3rem;font-weight:500;margin:0 0 0.75rem;">
+        All 32 Letters (Right → Left)
+      </h2>
       <div class="alphabet-grid" aria-label="Persian alphabet grid, ordered right to left">
         ${lettersHtml}
       </div>
+    `;
+  }
+
+  // =========================================================================
+  // View 3: Same-Sound Letters (حُروفِ هَم‌آوا)
+  // =========================================================================
+
+  function renderHomophonesView() {
+    const rowsHtml = SAME_SOUND_GROUPS.map((group) => {
+      const cardsHtml = group.letterIds
+        .map((id) => {
+          const l = getLetterById(id);
+          return `
+            <button type="button" class="homophone-card" data-open-letter="${escapeHtml(l.id)}">
+              <span class="homophone-card-glyph fa" lang="fa" dir="rtl">${escapeHtml(l.display)}</span>
+              <span class="homophone-card-name">${escapeHtml(l.name)}</span>
+              <span class="homophone-card-ex">
+                <span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(formatFa(l.example.fa))}</span> · ${escapeHtml(l.example.en)}
+              </span>
+            </button>
+          `;
+        })
+        .join("");
+
+      return `
+        <section class="homophone-row ${escapeHtml(group.tone)}" aria-label="Letters that make the ${escapeHtml(group.sound)} sound">
+          <div class="homophone-sound-head">
+            <span class="homophone-sound-pill">${escapeHtml(group.sound)}</span>
+            <span class="homophone-sound-desc">${escapeHtml(group.hint)}</span>
+            <span class="homophone-sound-count">${group.letterIds.length} letters · same sound</span>
+          </div>
+          <div class="homophone-cards">${cardsHtml}</div>
+        </section>
+      `;
+    }).join("");
+
+    return `
+      <div class="section-intro">
+        <h1>Same-Sound Letters <span class="fa-inline" style="color:var(--ruby);" lang="fa" dir="rtl">${escapeHtml(formatFa("حُروفِ هَم‌آوا"))}</span></h1>
+        <p>
+          In modern Persian, several letters look different in spelling yet are pronounced <strong>exactly the same</strong>. Each row below groups one sound together in the same color—tap any card to hear an example and practice its forms.
+        </p>
+      </div>
+
+      <div class="homophone-rows">${rowsHtml}</div>
     `;
   }
 
@@ -735,7 +760,7 @@
     const content = document.getElementById("letter-modal-content");
 
     content.innerHTML = `
-      <div class="step-kicker">Letter #${l.order} · ${l.connectsLeft ? "Connects both sides" : "Right-only (stubborn)"}</div>
+      <div class="step-kicker">Letter #${l.order} of 32</div>
       <h2 class="step-heading" id="letter-modal-title">${escapeHtml(l.name)} (<span class="fa-inline" lang="fa" dir="rtl">${escapeHtml(l.persianName)}</span>)</h2>
 
       <div class="letter-hero" style="margin-top:0.85rem;">
@@ -1428,6 +1453,8 @@
     const main = document.getElementById("app-main");
     if (activeView === "alphabet") {
       main.innerHTML = renderAlphabetView();
+    } else if (activeView === "homophones") {
+      main.innerHTML = renderHomophonesView();
     } else if (activeView === "grammar") {
       main.innerHTML = renderGrammarView();
     } else {
@@ -1473,13 +1500,6 @@
     const startBtn = e.target.closest("[data-start-lesson]");
     if (startBtn && !startBtn.disabled) {
       startLesson(startBtn.dataset.startLesson);
-      return;
-    }
-
-    const filterBtn = e.target.closest("[data-alpha-filter]");
-    if (filterBtn) {
-      alphabetFilter = filterBtn.dataset.alphaFilter;
-      renderMain();
       return;
     }
 
